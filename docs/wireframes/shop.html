@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>봄 와이어프레임: 장보기 비교</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{font-family:-apple-system,"Apple SD Gothic Neo","Helvetica Neue",sans-serif;background:#e6e6e6;color:#222;padding:32px;font-size:14px}
+h1{font-size:18px;margin-bottom:4px} .sub{color:#666;margin-bottom:24px;font-size:13px}
+.stage{display:flex;gap:40px;align-items:flex-start}
+.col h2{font-size:13px;color:#555;margin-bottom:8px;font-weight:600}
+.phone{width:390px;background:#f2f2f2;border:2px solid #555;position:relative}
+.phone.clip{height:844px;overflow:hidden}
+.phone.clip .scroll{padding:12px 12px 96px}
+.phone.full .scroll{padding:12px}
+.tabwrap{position:absolute;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #888}
+.tabwrap.rel{position:relative}
+.tabn{position:absolute;left:6px;top:-10px;z-index:3}
+.n{position:absolute;left:-8px;top:-8px;z-index:2;background:#111;color:#fff;font-style:normal;font-size:11px;font-weight:700;min-width:20px;height:20px;padding:0 4px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center}
+.btn .n,.edit .n{left:-10px;top:-10px}
+.reg{position:relative;background:#d6d6d6;border:1px solid #8a8a8a;border-radius:8px;padding:10px;margin-bottom:10px}
+.head{height:52px;display:flex;align-items:center;justify-content:space-between}
+.title{font-size:22px}.title.sm{font-size:16px}
+.guide{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 10px}
+.gtext{background:#fff;border:1px solid #999;border-radius:6px;padding:7px 9px;flex:1;font-size:12.5px}
+.edit{position:relative}
+.suggest{background:#eee;border:1px dashed #777}
+.slot{display:block;font-size:11px;color:#666;margin-bottom:6px}
+.line{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#fff;border:1px solid #999;border-radius:6px;padding:7px 9px;margin-bottom:6px;font-size:13px}
+.btns{display:flex;gap:4px}
+.block{height:196px;padding:10px 10px 8px}
+.bhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.bhead b{font-size:16px}
+.row{display:flex;gap:6px;margin-bottom:6px}
+.btn{background:#fff;border:1px solid #777;border-radius:6px;padding:7px 10px;font-size:13px;display:inline-flex;gap:6px;align-items:center;justify-content:center;position:relative}
+.btn.small{padding:4px 8px;font-size:12px}
+.btn.strong{background:#222;color:#fff;border-color:#222}
+.btn.grow{flex:1;flex-direction:column;gap:1px}
+.btn.grow small{font-size:11px;color:#666}
+.btn.search{flex-direction:row;justify-content:flex-start;color:#777}
+.btn.search::before{content:"";width:12px;height:12px;border:2px solid #999;border-radius:50%}
+.chip{background:#fff;border:1px solid #888;border-radius:14px;padding:4px 10px;font-size:12px}
+.chip.dark{background:#bdbdbd}
+.lbl{font-size:11px;color:#555;margin:2px 0 4px}
+.cap{font-size:11px;color:#666}
+.cap.pad{padding:0 4px 10px}
+.ex{font-style:normal;font-size:10px;background:#bbb;color:#222;border-radius:3px;padding:1px 4px;margin-left:4px;white-space:nowrap}
+.tabs{display:grid;padding:8px 4px 14px}
+.tab{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;color:#666}
+.tab.on{color:#111;font-weight:700}
+.ico{width:22px;height:22px;border:1px solid #888;background:linear-gradient(45deg,transparent 47%,#999 48%,#999 52%,transparent 53%),linear-gradient(-45deg,transparent 47%,#999 48%,#999 52%,transparent 53%),#e2e2e2;border-radius:5px}
+.tab.on .ico{background:#999;border-color:#222}
+.edithead{gap:8px}
+.sec{font-size:12px;color:#555;margin:6px 2px 6px;font-weight:600}
+.list{padding:8px}
+.brow{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #999;border-radius:6px;padding:8px;margin-bottom:6px}
+.brow.off{background:#f4f4f4;color:#888}
+.handle{color:#888;letter-spacing:-6px;font-size:14px;width:16px;padding-left:3px;text-align:center}
+.bname{flex:1;display:flex;flex-direction:column;gap:2px}
+.bname small{color:#666;font-size:11px}
+.arrows{display:flex;gap:3px}
+.tg{width:44px;height:26px;border-radius:13px;background:#bbb;border:1px solid #777;position:relative;flex:none}
+.tg u{position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;border:1px solid #777}
+.tg.on{background:#222}.tg.on u{left:20px}
+.tg.locked{opacity:.4}
+.hidden{background:#e4e4e4}
+.preview{margin-top:14px;background:#eee}
+.preview .tabs{background:#fff;border:1px solid #999;border-radius:6px;padding:8px 4px}
+.side{width:300px;padding-top:28px}
+.side h4{font-size:13px;margin-bottom:10px;color:#555}
+.notes{margin-top:36px;max-width:1160px;background:#fff;border:1px solid #bbb;padding:18px 22px}
+.notes h2{font-size:15px;margin-bottom:10px}
+.notes ol{list-style:none;padding:0}
+.notes li{display:flex;gap:12px;padding:6px 0;border-top:1px solid #eee;font-size:13px;line-height:1.5}
+.notes li:first-child{border-top:0}
+.notes .k{flex:none;width:30px;font-weight:700}
+.notes .src{color:#777;white-space:nowrap;flex:none;font-size:12px;margin-left:auto;padding-left:12px}
+
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px}
+.seg span{text-align:center;padding:8px 0;border-radius:6px;border:1px solid #999;background:#fff;font-size:13px}
+.seg span.on{background:#222;color:#fff;border-color:#222;font-weight:700}
+.srch{display:flex;gap:6px}.srch .btn{flex:1;justify-content:flex-start}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip.on{background:#222;color:#fff;border-color:#222}
+.item{background:#fff;border:1px solid #999;border-radius:6px;padding:9px;margin-bottom:8px;position:relative}
+.item.top{border:2px solid #222}
+.rank{display:inline-block;min-width:22px;text-align:center;background:#bbb;border-radius:4px;font-size:11px;font-weight:700;padding:2px 4px;margin-right:6px}
+.item.top .rank{background:#222;color:#fff}
+.irow{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.thumb{width:44px;height:44px;border:1px solid #888;background:#e2e2e2;border-radius:6px;flex:none}
+.iname{flex:1;display:flex;flex-direction:column;gap:2px}.iname small{color:#666;font-size:11px}
+.unit{text-align:right;font-weight:700;font-size:13px}.unit small{display:block;font-weight:400;color:#666;font-size:11px}
+.fold{margin-top:8px;display:flex;justify-content:space-between;align-items:center;border-top:1px dashed #aaa;padding-top:7px;font-size:12px;color:#444}
+.calc{background:#eee;border:1px dashed #777;border-radius:6px;padding:8px;margin-top:8px;font-size:12px}
+.calc div{display:flex;justify-content:space-between;padding:3px 0;border-top:1px solid #ddd}.calc div:first-child{border-top:0}
+.calc .sum{font-weight:700}
+.acts{display:flex;gap:6px;margin-top:8px}.acts .btn{flex:1;font-size:12px}
+.sheetframe{position:relative;height:380px;background:#bdbdbd;border:2px solid #555;overflow:hidden}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#f2f2f2;border-top:2px solid #555;border-radius:12px 12px 0 0;padding:12px}
+.grab{width:36px;height:4px;background:#888;border-radius:2px;margin:0 auto 10px}
+.side2{width:330px;padding-top:28px;display:flex;flex-direction:column;gap:22px}
+.stage{flex-wrap:wrap}
+</style></head><body>
+<h1>봄 와이어프레임: 장보기 (비교, 첫 화면)</h1>
+<p class="sub">390 폭 전체 길이. 흑백 회색 상자, 시스템 글꼴. 「예시」 표시는 지어낸 값, 「자리」는 값이 들어갈 곳. 근거 장은 docs/ia-flow.md 기준.</p>
+<div class="stage">
+<div class="col"><h2>비교 (장보기 첫 화면)</h2><div class="phone full" id="shop"><div class="scroll">
+<header class="reg head"><i class="n">1</i><b class="title">장보기</b></header>
+<div class="reg seg"><i class="n">2</i><span class="on">비교</span><span>내 목록</span></div>
+<div class="reg"><i class="n">3</i><div class="srch"><span class="btn search">생필품 검색</span></div>
+<p class="lbl" style="margin-top:8px">분류 <i class="n" style="position:static;display:inline-flex;vertical-align:middle">4</i></p>
+<div class="chips"><span class="chip on">전체</span><span class="chip">화장지</span><span class="chip">세제</span><span class="chip">주방용품</span></div></div>
+<div class="reg guide"><i class="n">5</i><span class="gtext">단위 가격 낮은 순, 배송비 포함 <em class="ex">예시</em></span></div>
+<div class="reg"><i class="n">6</i><span class="slot">1위 강조 자리 (굵은 테두리, 검은 순위 배지)</span><div class="item top"><div class="irow"><span class="thumb"></span><div class="iname"><span><span class="rank">1</span><b>상품명 자리</b></span><small>쇼핑몰 이름 자리 / 규격 자리</small></div><div class="unit">단위 가격 자리<small>배송비 포함</small></div></div>
+<div class="fold"><span>접기 &#9650;</span><span>가격 갱신 시각 자리</span></div><div class="calc"><div><span>상품 가격</span><span>가격 자리</span></div><div><span>배송비</span><span>배송비 자리</span></div><div><span>총액</span><span>총액 자리</span></div><div><span>총 수량</span><span>수량 자리</span></div><div class="sum"><span>단위 가격 = 총액 / 총 수량</span><span>단위 가격 자리</span></div></div>
+<div class="acts"><span class="btn strong">쇼핑몰로 이동 &#8599;</span><span class="btn">내 목록에 담기</span></div></div></div>
+<div class="reg"><i class="n">7</i><span class="slot">2위부터 (계산 근거 접힘)</span><div class="item"><div class="irow"><span class="thumb"></span><div class="iname"><span><span class="rank">2</span><b>상품명 자리</b></span><small>쇼핑몰 이름 자리 / 규격 자리</small></div><div class="unit">단위 가격 자리<small>배송비 포함</small></div></div>
+<div class="fold"><span>계산 근거 보기 &#9660;</span><span>가격 갱신 시각 자리</span></div>
+<div class="acts"><span class="btn">쇼핑몰로 이동 &#8599;</span><span class="btn">내 목록에 담기</span></div></div><div class="item"><div class="irow"><span class="thumb"></span><div class="iname"><span><span class="rank">3</span><b>상품명 자리</b></span><small>쇼핑몰 이름 자리 / 규격 자리</small></div><div class="unit">단위 가격 자리<small>배송비 포함</small></div></div>
+<div class="fold"><span>계산 근거 보기 &#9660;</span><span>가격 갱신 시각 자리</span></div>
+<div class="acts"><span class="btn">쇼핑몰로 이동 &#8599;</span><span class="btn">내 목록에 담기</span></div></div><div class="item"><div class="irow"><span class="thumb"></span><div class="iname"><span><span class="rank">4</span><b>상품명 자리</b></span><small>쇼핑몰 이름 자리 / 규격 자리</small></div><div class="unit">단위 가격 자리<small>배송비 포함</small></div></div>
+<div class="fold"><span>계산 근거 보기 &#9660;</span><span>가격 갱신 시각 자리</span></div>
+<div class="acts"><span class="btn">쇼핑몰로 이동 &#8599;</span><span class="btn">내 목록에 담기</span></div></div></div>
+<div class="reg suggest"><i class="n">8</i><span class="slot">자리 (결과가 없을 때만)</span><div class="line"><span>검색 결과 없음</span><span class="btn small">분류 보기</span></div></div>
+</div><div class="tabwrap rel"><span class="tabn"><i class="n">9</i></span><nav class="tabs" style="grid-template-columns:repeat(5,1fr)"><div class="tab"><span class="ico"></span><span>메인</span></div><div class="tab"><span class="ico"></span><span>이사</span></div><div class="tab"><span class="ico"></span><span>고장</span></div><div class="tab on"><span class="ico"></span><span>장보기</span></div><div class="tab"><span class="ico"></span><span>관리</span></div></nav></div></div></div>
+<div class="col"><h2>상태 변형</h2><div class="side2">
+<div><h4 style="font-size:13px;margin-bottom:10px;color:#555">상태 변형 A: 내 목록에 담기 누른 직후 (시트)</h4>
+<div class="sheetframe"><div class="sheet"><i class="n" style="left:-2px;top:-10px">A1</i><div class="grab"></div>
+<b style="font-size:15px">다시 살 주기 정하기</b>
+<p class="cap" style="margin:4px 0 8px">정한 주기가 되면 메인에 표시</p>
+<div class="line"><span>상품명 자리</span><span class="cap">담는 품목</span></div>
+<p class="lbl">주기 <i class="n" style="position:static;display:inline-flex;vertical-align:middle">A2</i></p>
+<div class="chips"><span class="chip">2주</span><span class="chip">4주</span><span class="chip on">6주</span><span class="chip">8주</span><span class="chip">직접 입력</span><em class="ex">예시</em></div>
+<div class="acts"><span class="btn"><i class="n">A3</i>주기 없이 담기</span><span class="btn strong"><i class="n">A4</i>담기</span></div></div></div>
+<p class="cap" style="margin-top:6px">비교 화면은 어둡게 눌러 둠. 바깥을 누르면 담지 않고 닫힘</p></div>
+<div><h4 style="font-size:13px;margin-bottom:10px;color:#555">상태 변형 B: 담은 뒤 줄</h4>
+<div class="reg"><i class="n">B1</i><div class="item"><div class="irow"><span class="thumb"></span><div class="iname"><span><span class="rank">2</span><b>상품명 자리</b></span><small>쇼핑몰 이름 자리 / 규격 자리</small></div><div class="unit">단위 가격 자리<small>배송비 포함</small></div></div>
+<div class="fold"><span>계산 근거 보기 &#9660;</span><span>가격 갱신 시각 자리</span></div>
+<div class="acts"><span class="btn">쇼핑몰로 이동 &#8599;</span><span class="btn small">담김 &#10003;</span></div></div></div>
+<p class="cap">담기 버튼이 「담김」으로 바뀜. 누르면 내 목록으로 이동 없이 주기만 다시 고침</p></div>
+</div></div>
+</div>
+<section class="notes"><h2>번호별 설명</h2><ol><li><span class="k">1</span><span>화면 머리. 봄 이름 「장보기」. 우리 집 버튼은 메인 머리에만 있어 여기엔 두지 않음.</span><span class="src">7장 장보기, 9장 우리 집 입구</span></li><li><span class="k">2</span><span>봄 안 전환. 비교(첫 화면)와 내 목록. 선택된 쪽은 검정 바탕.</span><span class="src">7장 맨 위 전환 문장, 장보기 표</span></li><li><span class="k">3</span><span>검색 입력. 생필품 이름으로 찾음.</span><span class="src">7장 비교, 5장 F5</span></li><li><span class="k">4</span><span>분류 칩. 처음엔 전체 선택, 화장지·세제·주방용품은 메인 블록과 같은 분류.</span><span class="src">3장 표 「분류 입구」, 메인 7번</span></li><li><span class="k">5</span><span>정렬 기준 안내 한 줄. 단위 가격 낮은 순, 배송비 포함.</span><span class="src">7장 비교 「단위 가격(배송비 포함) 순」</span></li><li><span class="k">6</span><span>1위 강조 자리. 굵은 테두리와 검은 순위 배지, 쇼핑몰 이동 버튼만 검정 채움. 계산 근거는 펼친 상태로 보여 줌: 상품 가격, 배송비, 총액, 총 수량, 단위 가격. 값은 모두 「자리」(지어낸 숫자 없음).</span><span class="src">7장 비교 「계산 근거」</span></li><li><span class="k">7</span><span>2위부터 줄. 계산 근거는 접힘, 「계산 근거 보기」로 줄마다 펼침. 줄마다 쇼핑몰로 이동과 내 목록에 담기. 상품 사진 자리는 회색 상자.</span><span class="src">7장 비교 나가는 곳 「쇼핑몰, 내 목록」</span></li><li><span class="k">8</span><span>빈 결과 자리. 검색 결과가 없을 때만 한 줄 표시(임의).</span><span class="src">없음</span></li><li><span class="k">9</span><span>하단 탭 다섯 칸, 장보기 활성. 탭은 봄 사이 이동만 맡음.</span><span class="src">6장 이동 A, 7장 첫머리</span></li><li><span class="k">A1</span><span>다시 살 주기 시트. 내 목록에 담는 순간 아래에서 올라옴. 담는 품목 이름을 함께 보여 줌.</span><span class="src">7장 다시 살 때, 8장 지영·태오 2</span></li><li><span class="k">A2</span><span>주기 칩. 선택은 한 번에 하나. 값 목록(2·4·6·8주, 직접 입력)은 예시. 문서의 예는 휴지 6주뿐.</span><span class="src">7장 다시 살 때 「예: 휴지 6주」</span></li><li><span class="k">A3</span><span>주기 없이 담기. 건너뛰어도 담김. 급한 질문을 끼우지 않는 원칙을 따름(임의).</span><span class="src">8장 민호 구멍 풀이와 같은 원칙</span></li><li><span class="k">A4</span><span>담기. 누르면 시트가 닫히고 줄 버튼이 「담김」으로 바뀜.</span><span class="src">7장 비교 흐름</span></li><li><span class="k">B1</span><span>담은 뒤 줄 상태.</span><span class="src">7장 비교 흐름</span></li></ol></section>
+</body></html>

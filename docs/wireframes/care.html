@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>봄 와이어프레임: 관리</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{font-family:-apple-system,"Apple SD Gothic Neo","Helvetica Neue",sans-serif;background:#e6e6e6;color:#222;padding:32px;font-size:14px}
+h1{font-size:18px;margin-bottom:4px} .sub{color:#666;margin-bottom:24px;font-size:13px}
+.stage{display:flex;gap:40px;align-items:flex-start}
+.col h2{font-size:13px;color:#555;margin-bottom:8px;font-weight:600}
+.phone{width:390px;background:#f2f2f2;border:2px solid #555;position:relative}
+.phone.clip{height:844px;overflow:hidden}
+.phone.clip .scroll{padding:12px 12px 96px}
+.phone.full .scroll{padding:12px}
+.tabwrap{position:absolute;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #888}
+.tabwrap.rel{position:relative}
+.tabn{position:absolute;left:6px;top:-10px;z-index:3}
+.n{position:absolute;left:-8px;top:-8px;z-index:2;background:#111;color:#fff;font-style:normal;font-size:11px;font-weight:700;min-width:20px;height:20px;padding:0 4px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center}
+.btn .n,.edit .n{left:-10px;top:-10px}
+.reg{position:relative;background:#d6d6d6;border:1px solid #8a8a8a;border-radius:8px;padding:10px;margin-bottom:10px}
+.head{height:52px;display:flex;align-items:center;justify-content:space-between}
+.title{font-size:22px}.title.sm{font-size:16px}
+.guide{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 10px}
+.gtext{background:#fff;border:1px solid #999;border-radius:6px;padding:7px 9px;flex:1;font-size:12.5px}
+.edit{position:relative}
+.suggest{background:#eee;border:1px dashed #777}
+.slot{display:block;font-size:11px;color:#666;margin-bottom:6px}
+.line{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#fff;border:1px solid #999;border-radius:6px;padding:7px 9px;margin-bottom:6px;font-size:13px}
+.btns{display:flex;gap:4px}
+.block{height:196px;padding:10px 10px 8px}
+.bhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.bhead b{font-size:16px}
+.row{display:flex;gap:6px;margin-bottom:6px}
+.btn{background:#fff;border:1px solid #777;border-radius:6px;padding:7px 10px;font-size:13px;display:inline-flex;gap:6px;align-items:center;justify-content:center;position:relative}
+.btn.small{padding:4px 8px;font-size:12px}
+.btn.strong{background:#222;color:#fff;border-color:#222}
+.btn.grow{flex:1;flex-direction:column;gap:1px}
+.btn.grow small{font-size:11px;color:#666}
+.btn.search{flex-direction:row;justify-content:flex-start;color:#777}
+.btn.search::before{content:"";width:12px;height:12px;border:2px solid #999;border-radius:50%}
+.chip{background:#fff;border:1px solid #888;border-radius:14px;padding:4px 10px;font-size:12px}
+.chip.dark{background:#bdbdbd}
+.lbl{font-size:11px;color:#555;margin:2px 0 4px}
+.cap{font-size:11px;color:#666}
+.cap.pad{padding:0 4px 10px}
+.ex{font-style:normal;font-size:10px;background:#bbb;color:#222;border-radius:3px;padding:1px 4px;margin-left:4px;white-space:nowrap}
+.tabs{display:grid;padding:8px 4px 14px}
+.tab{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;color:#666}
+.tab.on{color:#111;font-weight:700}
+.ico{width:22px;height:22px;border:1px solid #888;background:linear-gradient(45deg,transparent 47%,#999 48%,#999 52%,transparent 53%),linear-gradient(-45deg,transparent 47%,#999 48%,#999 52%,transparent 53%),#e2e2e2;border-radius:5px}
+.tab.on .ico{background:#999;border-color:#222}
+.edithead{gap:8px}
+.sec{font-size:12px;color:#555;margin:6px 2px 6px;font-weight:600}
+.list{padding:8px}
+.brow{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #999;border-radius:6px;padding:8px;margin-bottom:6px}
+.brow.off{background:#f4f4f4;color:#888}
+.handle{color:#888;letter-spacing:-6px;font-size:14px;width:16px;padding-left:3px;text-align:center}
+.bname{flex:1;display:flex;flex-direction:column;gap:2px}
+.bname small{color:#666;font-size:11px}
+.arrows{display:flex;gap:3px}
+.tg{width:44px;height:26px;border-radius:13px;background:#bbb;border:1px solid #777;position:relative;flex:none}
+.tg u{position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;border:1px solid #777}
+.tg.on{background:#222}.tg.on u{left:20px}
+.tg.locked{opacity:.4}
+.hidden{background:#e4e4e4}
+.preview{margin-top:14px;background:#eee}
+.preview .tabs{background:#fff;border:1px solid #999;border-radius:6px;padding:8px 4px}
+.side{width:300px;padding-top:28px}
+.side h4{font-size:13px;margin-bottom:10px;color:#555}
+.notes{margin-top:36px;max-width:1160px;background:#fff;border:1px solid #bbb;padding:18px 22px}
+.notes h2{font-size:15px;margin-bottom:10px}
+.notes ol{list-style:none;padding:0}
+.notes li{display:flex;gap:12px;padding:6px 0;border-top:1px solid #eee;font-size:13px;line-height:1.5}
+.notes li:first-child{border-top:0}
+.notes .k{flex:none;width:30px;font-weight:700}
+.notes .src{color:#777;white-space:nowrap;flex:none;font-size:12px;margin-left:auto;padding-left:12px}
+
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:6px}
+.seg .s{background:#fff;border:1px solid #888;border-radius:6px;text-align:center;padding:8px 2px;font-size:13px;color:#666}
+.seg .s.on{background:#222;color:#fff;border-color:#222;font-weight:700}
+.gh{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;font-weight:700;margin:2px 2px 8px}
+.gh small{font-weight:400;color:#666;font-size:11px}
+.it{display:flex;gap:9px;align-items:flex-start;background:#fff;border:1px solid #999;border-radius:6px;padding:8px 9px;margin-bottom:6px;position:relative}
+.ck{flex:none;width:22px;height:22px;border:2px solid #777;border-radius:5px;background:#fff;margin-top:1px;position:relative}
+.ck.done{background:#999;border-color:#666}
+.ck.done::after{content:"";position:absolute;left:5px;top:1px;width:5px;height:10px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.it .mid{flex:1;display:flex;flex-direction:column;gap:5px;min-width:0}
+.it .mid b{font-size:13.5px;font-weight:600}
+.it .tags{display:flex;gap:4px;flex-wrap:wrap}
+.tag{font-size:11px;border:1px solid #888;border-radius:4px;padding:1px 6px;background:#fff;color:#333}
+.tag.k{background:#bdbdbd;border-color:#888}
+.it .when{flex:none;text-align:right;font-size:12.5px;display:flex;flex-direction:column;gap:3px;align-items:flex-end}
+.it.done{background:#f4f4f4;color:#888}
+.it.done .mid b{text-decoration:line-through;font-weight:400}
+.empty{background:#fff;border:1px dashed #777;border-radius:6px;padding:22px 12px;text-align:center;display:flex;flex-direction:column;gap:12px;align-items:center;font-size:13.5px}
+.box{width:56px;height:56px;border:1px solid #888;border-radius:8px;background:linear-gradient(45deg,transparent 47%,#999 48%,#999 52%,transparent 53%),linear-gradient(-45deg,transparent 47%,#999 48%,#999 52%,transparent 53%),#e2e2e2}
+.vwrap{display:flex;flex-direction:column;gap:10px;width:390px}
+.notes{max-width:1000px}
+</style></head><body>
+<h1>봄 와이어프레임: 관리 (다가오는 일)</h1>
+<p class="sub">390 폭 전체 길이. 흑백 회색 상자, 시스템 글꼴. 「예시」 표시는 지어낸 값(금액 없음). 근거 장은 docs/ia-flow.md 기준.</p>
+<div class="stage"><div class="col"><h2>다가오는 일 (첫 화면)</h2><div class="phone full"><div class="scroll">
+<header class="reg head"><i class="n">1</i><b class="title">관리</b><span class="btn small strong edit"><i class="n">2</i>일정 추가</span></header>
+<div class="reg seg"><i class="n">3</i><span class="s on">다가오는 일</span><span class="s">점검 목록</span><span class="s">계약</span></div>
+<section class="reg"><i class="n">4</i><div class="gh"><span>이번 주</span><small>3건</small></div>
+<div class="it"><i class="n">5</i><span class="ck"><i class=n>6</i></span><div class="mid"><b>화장실 배관 재점검</b><div class="tags"><span class="tag k">점검</span><span class="tag">고장에서</span></div></div><div class="when"><span>내일</span><em class="ex">예시</em></div></div>
+<div class="it"><span class="ck"></span><div class="mid"><b>휴지 다시 살 때</b><div class="tags"><span class="tag k">소모품</span><span class="tag">장보기에서</span></div></div><div class="when"><span>3일 뒤</span><em class="ex">예시</em></div></div>
+<div class="it"><span class="ck"></span><div class="mid"><b>관리비 납부</b><div class="tags"><span class="tag k">납부</span><span class="tag">관리</span></div></div><div class="when"><span>5일 뒤</span><em class="ex">예시</em></div></div>
+<div class="it done"><i class="n">7</i><span class="ck done"></span><div class="mid"><b>가스 점검 확인</b><div class="tags"><span class="tag k">점검</span><span class="tag">관리</span></div></div><div class="when"><span>어제 처리</span><em class="ex">예시</em></div></div>
+</section>
+<section class="reg"><i class="n">8</i><div class="gh"><span>이번 달</span><small>2건</small></div>
+<div class="it"><span class="ck"></span><div class="mid"><b>보일러 점검 (겨울 전)</b><div class="tags"><span class="tag k">점검</span><span class="tag">관리 점검 목록</span></div></div><div class="when"><span>다음 주</span><em class="ex">예시</em></div></div>
+<div class="it"><span class="ck"></span><div class="mid"><b>세제 다시 살 때</b><div class="tags"><span class="tag k">소모품</span><span class="tag">장보기에서</span></div></div><div class="when"><span>3주 뒤</span><em class="ex">예시</em></div></div>
+</section>
+<section class="reg"><i class="n">9</i><div class="gh"><span>나중</span><small>2건</small></div>
+<div class="it"><span class="ck"></span><div class="mid"><b>에어컨 필터 점검</b><div class="tags"><span class="tag k">점검</span><span class="tag">관리 점검 목록</span></div></div><div class="when"><span>다음 분기</span><em class="ex">예시</em></div></div>
+<div class="it"><span class="ck"></span><div class="mid"><b>계약 만기 알림 (6개월 전)</b><div class="tags"><span class="tag k">만기</span><span class="tag">관리 계약</span></div></div><div class="when"><span>D-200</span><em class="ex">예시</em></div></div>
+<p class="cap">이사 봄을 켜 둔 경우 이사 할 일(예: 잔금)도 같은 목록에 섞여 나옴</p>
+</section>
+<p class="cap pad">알림은 이 화면과 메인 관리 블록에만 표시</p>
+</div><div class="tabwrap rel"><span class="tabn"><i class="n">10</i></span><nav class="tabs" style="grid-template-columns:repeat(5,1fr)"><div class="tab"><span class="ico"></span><span>메인</span></div><div class="tab"><span class="ico"></span><span>이사</span></div><div class="tab"><span class="ico"></span><span>고장</span></div><div class="tab"><span class="ico"></span><span>장보기</span></div><div class="tab on"><span class="ico"></span><span>관리</span></div></nav></div></div></div>
+<div class="col"><h2>상태 변형: 우리 집이 비었을 때</h2><div class="vwrap"><div class="phone full"><div class="scroll">
+<header class="reg head"><b class="title">관리</b><span class="btn small strong">일정 추가</span></header>
+<div class="reg seg"><span class="s on">다가오는 일</span><span class="s">점검 목록</span><span class="s">계약</span></div>
+<section class="reg"><i class="n">V1</i>
+<div class="empty"><span class="box"></span><b>우리 집 넣으면 만기·점검 일정이 생김</b><span class="cap">주소와 계약 유형, 만기일만 있으면 됨</span>
+<span class="btn strong" style="position:relative"><i class="n" style="left:-10px;top:-10px">V2</i>우리 집 넣기</span></div>
+<p class="cap" style="margin-top:8px">「일정 추가」로 직접 넣은 일은 우리 집 없이도 목록에 쌓임</p>
+</section>
+<section class="reg" style="background:#eee"><i class="n">V3</i><p class="lbl">우리 집 없이도 보이는 것</p>
+<div class="it"><span class="ck"></span><div class="mid"><b>휴지 다시 살 때</b><div class="tags"><span class="tag k">소모품</span><span class="tag">장보기에서</span></div></div><div class="when"><span>3일 뒤</span><em class="ex">예시</em></div></div>
+<p class="cap">다른 봄에서 온 일정은 우리 집과 무관하게 표시. 없으면 이 칸 자체가 없음</p></section>
+</div><div class="tabwrap rel"><nav class="tabs" style="grid-template-columns:repeat(5,1fr)"><div class="tab"><span class="ico"></span><span>메인</span></div><div class="tab"><span class="ico"></span><span>이사</span></div><div class="tab"><span class="ico"></span><span>고장</span></div><div class="tab"><span class="ico"></span><span>장보기</span></div><div class="tab on"><span class="ico"></span><span>관리</span></div></nav></div></div></div></div></div>
+<section class="notes"><h2>번호별 설명</h2><ol><li><span class="k">1</span><span>머리. 화면 이름 「관리」. 하단 탭이 봄 사이 이동, 맨 위 전환이 봄 안 이동.</span><span class="src">7장 서두</span></li><li><span class="k">2</span><span>일정 추가 입구. 종류(점검·납부·만기·직접 입력) → 주기 → 알림 시점 순서로 이어짐.</span><span class="src">7장 일정 추가</span></li><li><span class="k">3</span><span>봄 안 전환 셋. 다가오는 일이 첫 화면, 점검 목록과 계약은 다른 화면.</span><span class="src">7장 관리 표</span></li><li><span class="k">4</span><span>이번 주 묶음. 날짜순 한 목록을 이번 주 / 이번 달 / 나중으로 나눔. 묶음 머리에 건수. 건이 없는 묶음은 숨김(임의).</span><span class="src">7장 다가오는 일</span></li><li><span class="k">5</span><span>줄 구성. 제목, 종류(점검·납부·만기·소모품), 어느 봄에서 왔는지, 남은 때. 줄을 누르면 일정 상세.</span><span class="src">7장 다가오는 일, 봄 사이 연결</span></li><li><span class="k">6</span><span>처리 표시 칸. 누르면 처리됨으로 바뀌고, 주기가 있으면 다음 일정이 생김.</span><span class="src">7장 흐름</span></li><li><span class="k">7</span><span>처리된 줄. 흐리게, 취소선. 목록에 잠시 남기고 다시 누르면 되돌림(임의).</span><span class="src">임의</span></li><li><span class="k">8</span><span>이번 달 묶음. 점검 목록에서 켠 점검과 장보기 다시 살 때가 섞여 나옴.</span><span class="src">7장 점검 목록, 다시 살 때</span></li><li><span class="k">9</span><span>나중 묶음. 계약 만기 알림(만기 6~2개월 전)과 계절 점검. 이사 봄이 켜져 있으면 이사 할 일도 여기.</span><span class="src">7장 계약, 봄 사이 연결</span></li><li><span class="k">10</span><span>하단 탭 다섯 칸. 관리 활성. 봄을 숨기면 칸이 줄어듦.</span><span class="src">6장 정한 것</span></li><li><span class="k">V1</span><span>우리 집이 비었을 때. 안내 한 줄과 우리 집 넣기. 묶음 머리는 없음.</span><span class="src">3장 빈 상태, 7장 흐름</span></li><li><span class="k">V2</span><span>우리 집 입구. 필요한 순간에만 묻는 원칙에 따라 여기서 처음 물음.</span><span class="src">5장 F6</span></li><li><span class="k">V3</span><span>다른 봄에서 온 일정은 우리 집이 비어도 표시.</span><span class="src">7장 봄 사이 연결</span></li></ol></section>
+</body></html>

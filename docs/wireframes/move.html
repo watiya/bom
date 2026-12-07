@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>봄 와이어프레임: 이사 첫 화면</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{font-family:-apple-system,"Apple SD Gothic Neo","Helvetica Neue",sans-serif;background:#e6e6e6;color:#222;padding:32px;font-size:14px}
+h1{font-size:18px;margin-bottom:4px} .sub{color:#666;margin-bottom:24px;font-size:13px}
+.stage{display:flex;gap:40px;align-items:flex-start}
+.col h2{font-size:13px;color:#555;margin-bottom:8px;font-weight:600}
+.phone{width:390px;background:#f2f2f2;border:2px solid #555;position:relative}
+.phone.clip{height:844px;overflow:hidden}
+.phone.clip .scroll{padding:12px 12px 96px}
+.phone.full .scroll{padding:12px}
+.tabwrap{position:absolute;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #888}
+.tabwrap.rel{position:relative}
+.tabn{position:absolute;left:6px;top:-10px;z-index:3}
+.n{position:absolute;left:-8px;top:-8px;z-index:2;background:#111;color:#fff;font-style:normal;font-size:11px;font-weight:700;min-width:20px;height:20px;padding:0 4px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center}
+.btn .n,.edit .n{left:-10px;top:-10px}
+.reg{position:relative;background:#d6d6d6;border:1px solid #8a8a8a;border-radius:8px;padding:10px;margin-bottom:10px}
+.head{height:52px;display:flex;align-items:center;justify-content:space-between}
+.title{font-size:22px}.title.sm{font-size:16px}
+.guide{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 10px}
+.gtext{background:#fff;border:1px solid #999;border-radius:6px;padding:7px 9px;flex:1;font-size:12.5px}
+.edit{position:relative}
+.suggest{background:#eee;border:1px dashed #777}
+.slot{display:block;font-size:11px;color:#666;margin-bottom:6px}
+.line{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#fff;border:1px solid #999;border-radius:6px;padding:7px 9px;margin-bottom:6px;font-size:13px}
+.btns{display:flex;gap:4px}
+.block{height:196px;padding:10px 10px 8px}
+.bhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.bhead b{font-size:16px}
+.row{display:flex;gap:6px;margin-bottom:6px}
+.btn{background:#fff;border:1px solid #777;border-radius:6px;padding:7px 10px;font-size:13px;display:inline-flex;gap:6px;align-items:center;justify-content:center;position:relative}
+.btn.small{padding:4px 8px;font-size:12px}
+.btn.strong{background:#222;color:#fff;border-color:#222}
+.btn.grow{flex:1;flex-direction:column;gap:1px}
+.btn.grow small{font-size:11px;color:#666}
+.btn.search{flex-direction:row;justify-content:flex-start;color:#777}
+.btn.search::before{content:"";width:12px;height:12px;border:2px solid #999;border-radius:50%}
+.chip{background:#fff;border:1px solid #888;border-radius:14px;padding:4px 10px;font-size:12px}
+.chip.dark{background:#bdbdbd}
+.lbl{font-size:11px;color:#555;margin:2px 0 4px}
+.cap{font-size:11px;color:#666}
+.cap.pad{padding:0 4px 10px}
+.ex{font-style:normal;font-size:10px;background:#bbb;color:#222;border-radius:3px;padding:1px 4px;margin-left:4px;white-space:nowrap}
+.tabs{display:grid;padding:8px 4px 14px}
+.tab{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;color:#666}
+.tab.on{color:#111;font-weight:700}
+.ico{width:22px;height:22px;border:1px solid #888;background:linear-gradient(45deg,transparent 47%,#999 48%,#999 52%,transparent 53%),linear-gradient(-45deg,transparent 47%,#999 48%,#999 52%,transparent 53%),#e2e2e2;border-radius:5px}
+.tab.on .ico{background:#999;border-color:#222}
+.edithead{gap:8px}
+.sec{font-size:12px;color:#555;margin:6px 2px 6px;font-weight:600}
+.list{padding:8px}
+.brow{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #999;border-radius:6px;padding:8px;margin-bottom:6px}
+.brow.off{background:#f4f4f4;color:#888}
+.handle{color:#888;letter-spacing:-6px;font-size:14px;width:16px;padding-left:3px;text-align:center}
+.bname{flex:1;display:flex;flex-direction:column;gap:2px}
+.bname small{color:#666;font-size:11px}
+.arrows{display:flex;gap:3px}
+.tg{width:44px;height:26px;border-radius:13px;background:#bbb;border:1px solid #777;position:relative;flex:none}
+.tg u{position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;border:1px solid #777}
+.tg.on{background:#222}.tg.on u{left:20px}
+.tg.locked{opacity:.4}
+.hidden{background:#e4e4e4}
+.preview{margin-top:14px;background:#eee}
+.preview .tabs{background:#fff;border:1px solid #999;border-radius:6px;padding:8px 4px}
+.side{width:300px;padding-top:28px}
+.side h4{font-size:13px;margin-bottom:10px;color:#555}
+.notes{margin-top:36px;max-width:1160px;background:#fff;border:1px solid #bbb;padding:18px 22px}
+.notes h2{font-size:15px;margin-bottom:10px}
+.notes ol{list-style:none;padding:0}
+.notes li{display:flex;gap:12px;padding:6px 0;border-top:1px solid #eee;font-size:13px;line-height:1.5}
+.notes li:first-child{border-top:0}
+.notes .k{flex:none;width:30px;font-weight:700}
+.notes .src{color:#777;white-space:nowrap;flex:none;font-size:12px;margin-left:auto;padding-left:12px}
+
+.seg{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:6px}
+.seg span{background:#fff;border:1px solid #999;border-radius:6px;padding:7px 2px;text-align:center;font-size:12px;color:#555}
+.seg span.on{background:#222;color:#fff;border-color:#222;font-weight:700}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:6px}
+.step{background:#fff;border:1px solid #999;border-radius:6px;padding:6px 2px;text-align:center;font-size:12px;color:#777;display:flex;flex-direction:column;gap:3px;align-items:center}
+.step i{font-style:normal;width:18px;height:18px;border-radius:50%;border:1px solid #888;font-size:10px;display:flex;align-items:center;justify-content:center;background:#e2e2e2}
+.step.now{border:2px solid #222;color:#111;font-weight:700}
+.step.now i{background:#222;color:#fff;border-color:#222}
+.step.done{color:#999}
+.ent{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #999;border-radius:6px;padding:9px;margin-bottom:6px;font-size:13px}
+.ent b{display:block;font-size:14px}.ent small{display:block;font-size:11px;color:#666;margin-top:2px}
+.ent .go{margin-left:auto;font-size:12px}
+.ent.main{border:2px solid #222}
+.ent.dim{background:#f4f4f4;color:#888;border-color:#bbb}
+.ent.dim small{color:#999}
+.tag{font-size:10px;background:#ddd;border:1px solid #aaa;border-radius:3px;padding:1px 5px;white-space:nowrap}
+.tag.k{background:#222;color:#fff;border-color:#222}
+.vside{width:320px;padding-top:28px}
+.vside .mini{background:#f2f2f2;border:2px solid #555;padding:10px}
+.vside h4{font-size:13px;margin-bottom:10px;color:#555}
+.vside .diff{margin-top:10px;font-size:12px;color:#555;line-height:1.6}
+.stage{align-items:flex-start}
+</style></head><body>
+<h1>봄 와이어프레임: 이사 첫 화면</h1>
+<p class="sub">390 폭 전체 길이. 흑백 회색 상자, 시스템 글꼴. 「예시」 표시는 지어낸 값. 근거 장은 docs/ia-flow.md 기준.</p>
+<div class="stage">
+ <div class="col"><h2>이사 첫 화면: 집 찾기 단계 (390 폭 전체 길이)</h2>
+ <div class="phone full"><div class="scroll">
+  <header class="reg head"><i class="n">1</i><b class="title">이사</b><span class="btn small">우리 집</span></header>
+  <div class="reg seg"><i class="n">2</i><span class="on">첫 화면</span><span>가격 확인</span><span>후보</span><span>이사 할 일</span></div>
+  <section class="reg"><i class="n">3</i>
+   <div class="bhead"><b style="font-size:14px">지금 단계</b><span class="btn small">단계 바꾸기</span></div>
+   <div class="steps"><div class="step now"><i>1</i>집 찾기</div><div class="step "><i>2</i>계약 앞</div><div class="step "><i>3</i>이사 주간</div><div class="step "><i>4</i>이사 뒤</div></div>
+   <p class="cap">단계는 우리 집 정보(계약, 이사일)로 정해짐. 비어 있으면 집 찾기</p>
+  </section>
+  <section class="reg"><i class="n">4</i>
+   <span class="slot">집 찾기 단계의 입구</span>
+   <div class="ent main"><span><b>가격 확인</b><small>건물 검색부터. 보증금·월세 입력 후 실거래와 비교</small></span><span class="go">&rsaquo;</span></div>
+   <div class="ent"><span><b>후보</b><small>담은 집 목록, 나란히 비교, 현장 메모</small></span><span class="go">3곳 <em class="ex">예시</em> &rsaquo;</span></div>
+  </section>
+  <section class="reg"><i class="n">5</i>
+   <span class="slot">다른 단계의 입구 (지금은 흐림)</span>
+   <div class="ent dim"><span><b>계약 확인</b><small>후보에서 한 곳을 정하면 열림</small></span><span class="tag">계약 앞</span></div>
+   <div class="ent dim"><span><b>이사 할 일</b><small>이사일을 넣으면 D-day 할 일이 생김</small></span><span class="tag">이사 주간</span></div>
+   <div class="ent dim"><span><b>이사 봄 숨기기 제안</b><small>이사일이 지난 뒤 한 줄로 물음</small></span><span class="tag">이사 뒤</span></div>
+  </section>
+  <section class="reg"><i class="n">6</i>
+   <div class="bhead"><b style="font-size:14px">담은 후보</b><span class="btn small">후보 전체 &rsaquo;</span></div>
+   <div class="line"><span>후보 1 <em class="ex">예시</em></span><span>메모 있음</span></div>
+   <div class="line"><span>후보 2 <em class="ex">예시</em></span><span>사진 2장</span></div>
+   <div class="line"><span>후보 3 <em class="ex">예시</em></span><span>메모 없음</span></div>
+   <p class="cap">담은 집이 없으면 「가격 확인부터」 한 줄만 보임</p>
+  </section>
+  <div class="reg suggest"><i class="n">7</i><span class="slot">자리 (이사 뒤 단계에서만 한 줄 표시)</span>
+   <div class="line"><span>이사 봄 숨길까요 <em class="ex">예시</em></span><span class="btns"><span class="btn small">숨기기</span><span class="btn small">그대로</span></span></div></div>
+ </div>
+ <div class="tabwrap rel"><span class="tabn"><i class="n">8</i></span><nav class="tabs" style="grid-template-columns:repeat(5,1fr)"><div class="tab "><span class="ico"></span><span>메인</span></div><div class="tab on"><span class="ico"></span><span>이사</span></div><div class="tab "><span class="ico"></span><span>고장</span></div><div class="tab "><span class="ico"></span><span>장보기</span></div><div class="tab "><span class="ico"></span><span>관리</span></div></nav></div>
+ </div></div>
+ <div class="vside"><h4>상태 변형: 이사 주간 단계</h4>
+  <div class="mini">
+   <div class="reg seg" style="margin-bottom:8px"><i class="n">V1</i><span>첫 화면</span><span>가격</span><span>후보</span><span class="on">할 일</span></div>
+   <div class="reg"><i class="n">V2</i><div class="steps"><div class="step done"><i>1</i>집 찾기</div><div class="step done"><i>2</i>계약 앞</div><div class="step now"><i>3</i>이사 주간</div><div class="step "><i>4</i>이사 뒤</div></div>
+    <div class="line" style="margin:0"><b>이사 D-7 <em class="ex">예시</em></b><span>이사일 기준</span></div></div>
+   <div class="reg"><i class="n">V3</i>
+    <div class="ent main"><span><b>이사 할 일</b><small>전입신고, 잔금, 관리비 정산 <em class="ex">예시</em></small></span><span class="go">&rsaquo;</span></div>
+    <div class="ent"><span><b>계약 확인</b><small>체크한 항목 다시 보기</small></span><span class="go">&rsaquo;</span></div>
+    <div class="ent dim"><span><b>가격 확인</b><small>접힘</small></span><span class="tag">지난 단계</span></div>
+    <div class="ent dim"><span><b>후보</b><small>계약한 집 1곳만 남김</small></span><span class="tag">지난 단계</span></div>
+   </div>
+  </div>
+  <p class="diff">바뀌는 것: 맨 위 전환의 「이사 할 일」이 활성 후보로 올라옴. 단계 표시는 이사 주간에 강조. 가격 확인과 후보는 입구가 접힘. 이사 D-day가 단계 아래 붙음. 하단 탭은 그대로.</p>
+ </div>
+</div>
+<section class="notes"><h2>번호별 설명</h2><ol>
+<li><span class="k">1</span><span>봄 머리. 이사 봄 이름과 우리 집 입구(집 아이콘 자리, 글자 버튼으로 대신 그림). 뒤로 가기는 없음, 이동은 하단 탭이 맡음.</span><span class="src">9장 우리 집 입구, 7장 머리말</span></li>
+<li><span class="k">2</span><span>이사 안 전환. 첫 화면 · 가격 확인 · 후보 · 이사 할 일. 계약 확인은 후보에서 들어가는 화면이라 전환에 두지 않음.</span><span class="src">7장 이사 표</span></li>
+<li><span class="k">3</span><span>지금 단계 표시. 집 찾기 / 계약 앞 / 이사 주간 / 이사 뒤 네 칸, 현재 칸만 진하게. 「단계 바꾸기」는 자동 판정이 틀릴 때 직접 고르는 버튼(임의).</span><span class="src">7장 이사 첫 화면</span></li>
+<li><span class="k">4</span><span>현재 단계의 입구. 집 찾기에선 가격 확인(주 입구)과 후보. 항목 안의 값은 예시.</span><span class="src">7장 이사 표, 8장 수아 2·3</span></li>
+<li><span class="k">5</span><span>다른 단계 입구. 지금은 흐리게만 보여 흐름 전체를 알려 줌. 계약 확인은 후보에서, 이사 할 일은 계약 뒤에 열림.</span><span class="src">7장 흐름, 8장 수아 4~6</span></li>
+<li><span class="k">6</span><span>담은 후보 요약 세 줄. 누르면 후보 화면. 비어 있으면 가격 확인 입구 하나만 남김.</span><span class="src">3장 빈 상태, 7장 후보</span></li>
+<li><span class="k">7</span><span>숨기기 제안 자리. 이사 뒤 단계에서만 한 줄. 집 찾기 단계에선 비어 있음.</span><span class="src">6장 마지막 항목, 8장 수아 6</span></li>
+<li><span class="k">8</span><span>하단 탭 다섯 칸, 이사 활성. 아이콘 자리와 글자.</span><span class="src">6장 정한 것 2·3</span></li>
+<li><span class="k">V1~V3</span><span>이사 주간 상태. V1 전환에서 이사 할 일 활성, V2 단계 표시와 D-day, V3 입구 순서 교체(이사 할 일이 위로, 가격 확인·후보는 접힘).</span><span class="src">7장 이사 할 일, 8장 수아 5</span></li>
+</ol></section>
+</body></html>

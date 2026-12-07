@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>봄 와이어프레임: 고장</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{font-family:-apple-system,"Apple SD Gothic Neo","Helvetica Neue",sans-serif;background:#e6e6e6;color:#222;padding:32px;font-size:14px}
+h1{font-size:18px;margin-bottom:4px} .sub{color:#666;margin-bottom:24px;font-size:13px}
+.stage{display:flex;gap:40px;align-items:flex-start}
+.col h2{font-size:13px;color:#555;margin-bottom:8px;font-weight:600}
+.phone{width:390px;background:#f2f2f2;border:2px solid #555;position:relative}
+.phone.clip{height:844px;overflow:hidden}
+.phone.clip .scroll{padding:12px 12px 96px}
+.phone.full .scroll{padding:12px}
+.tabwrap{position:absolute;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #888}
+.tabwrap.rel{position:relative}
+.tabn{position:absolute;left:6px;top:-10px;z-index:3}
+.n{position:absolute;left:-8px;top:-8px;z-index:2;background:#111;color:#fff;font-style:normal;font-size:11px;font-weight:700;min-width:20px;height:20px;padding:0 4px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center}
+.btn .n,.edit .n{left:-10px;top:-10px}
+.reg{position:relative;background:#d6d6d6;border:1px solid #8a8a8a;border-radius:8px;padding:10px;margin-bottom:10px}
+.head{height:52px;display:flex;align-items:center;justify-content:space-between}
+.title{font-size:22px}.title.sm{font-size:16px}
+.guide{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 10px}
+.gtext{background:#fff;border:1px solid #999;border-radius:6px;padding:7px 9px;flex:1;font-size:12.5px}
+.edit{position:relative}
+.suggest{background:#eee;border:1px dashed #777}
+.slot{display:block;font-size:11px;color:#666;margin-bottom:6px}
+.line{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#fff;border:1px solid #999;border-radius:6px;padding:7px 9px;margin-bottom:6px;font-size:13px}
+.btns{display:flex;gap:4px}
+.block{height:196px;padding:10px 10px 8px}
+.bhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.bhead b{font-size:16px}
+.row{display:flex;gap:6px;margin-bottom:6px}
+.btn{background:#fff;border:1px solid #777;border-radius:6px;padding:7px 10px;font-size:13px;display:inline-flex;gap:6px;align-items:center;justify-content:center;position:relative}
+.btn.small{padding:4px 8px;font-size:12px}
+.btn.strong{background:#222;color:#fff;border-color:#222}
+.btn.grow{flex:1;flex-direction:column;gap:1px}
+.btn.grow small{font-size:11px;color:#666}
+.btn.search{flex-direction:row;justify-content:flex-start;color:#777}
+.btn.search::before{content:"";width:12px;height:12px;border:2px solid #999;border-radius:50%}
+.chip{background:#fff;border:1px solid #888;border-radius:14px;padding:4px 10px;font-size:12px}
+.chip.dark{background:#bdbdbd}
+.lbl{font-size:11px;color:#555;margin:2px 0 4px}
+.cap{font-size:11px;color:#666}
+.cap.pad{padding:0 4px 10px}
+.ex{font-style:normal;font-size:10px;background:#bbb;color:#222;border-radius:3px;padding:1px 4px;margin-left:4px;white-space:nowrap}
+.tabs{display:grid;padding:8px 4px 14px}
+.tab{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;color:#666}
+.tab.on{color:#111;font-weight:700}
+.ico{width:22px;height:22px;border:1px solid #888;background:linear-gradient(45deg,transparent 47%,#999 48%,#999 52%,transparent 53%),linear-gradient(-45deg,transparent 47%,#999 48%,#999 52%,transparent 53%),#e2e2e2;border-radius:5px}
+.tab.on .ico{background:#999;border-color:#222}
+.edithead{gap:8px}
+.sec{font-size:12px;color:#555;margin:6px 2px 6px;font-weight:600}
+.list{padding:8px}
+.brow{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #999;border-radius:6px;padding:8px;margin-bottom:6px}
+.brow.off{background:#f4f4f4;color:#888}
+.handle{color:#888;letter-spacing:-6px;font-size:14px;width:16px;padding-left:3px;text-align:center}
+.bname{flex:1;display:flex;flex-direction:column;gap:2px}
+.bname small{color:#666;font-size:11px}
+.arrows{display:flex;gap:3px}
+.tg{width:44px;height:26px;border-radius:13px;background:#bbb;border:1px solid #777;position:relative;flex:none}
+.tg u{position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;border:1px solid #777}
+.tg.on{background:#222}.tg.on u{left:20px}
+.tg.locked{opacity:.4}
+.hidden{background:#e4e4e4}
+.preview{margin-top:14px;background:#eee}
+.preview .tabs{background:#fff;border:1px solid #999;border-radius:6px;padding:8px 4px}
+.side{width:300px;padding-top:28px}
+.side h4{font-size:13px;margin-bottom:10px;color:#555}
+.notes{margin-top:36px;max-width:1160px;background:#fff;border:1px solid #bbb;padding:18px 22px}
+.notes h2{font-size:15px;margin-bottom:10px}
+.notes ol{list-style:none;padding:0}
+.notes li{display:flex;gap:12px;padding:6px 0;border-top:1px solid #eee;font-size:13px;line-height:1.5}
+.notes li:first-child{border-top:0}
+.notes .k{flex:none;width:30px;font-weight:700}
+.notes .src{color:#777;white-space:nowrap;flex:none;font-size:12px;margin-left:auto;padding-left:12px}
+
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.seg span{background:#fff;border:1px solid #888;border-radius:6px;padding:7px 2px;font-size:12.5px;text-align:center}
+.seg span.on{background:#222;color:#fff;border-color:#222;font-weight:700}
+.sym{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#fff;border:1px solid #999;border-radius:6px;padding:10px;margin-bottom:6px;font-size:13.5px}
+.sym small{color:#666;font-size:11px;margin-left:6px}
+.gbtn{flex:1;background:#fff;border:1px solid #777;border-radius:6px;padding:12px 4px;text-align:center;font-size:14px;font-weight:600}
+.step{display:flex;gap:8px;background:#fff;border:1px solid #999;border-radius:6px;padding:8px 9px;margin-bottom:6px;font-size:13px;line-height:1.45}
+.step b{flex:none;width:18px;height:18px;border-radius:9px;background:#bbb;font-size:11px;display:inline-flex;align-items:center;justify-content:center;margin-top:1px}
+.sech{font-size:14px;font-weight:700;margin-bottom:8px}
+.stop{border-left:4px solid #555}
+.call{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#fff;border:1px solid #999;border-radius:6px;padding:8px 9px;margin-bottom:6px;font-size:13px}
+.call .no{background:#e4e4e4;border:1px dashed #888;border-radius:4px;padding:2px 6px;font-size:11px;color:#555}
+.call.first{border:2px solid #222}
+.price{background:#fff;border:1px dashed #777;border-radius:6px;padding:9px;font-size:13px;color:#555;text-align:center;margin-bottom:6px}
+.wide{width:100%}
+.danger{background:#fff;border:2px solid #222;border-radius:8px;padding:12px;margin-bottom:8px;font-size:13.5px;line-height:1.5}
+.danger b{font-size:16px;display:block;margin-bottom:6px}
+.pair{display:flex;gap:24px;align-items:flex-start}
+.dim{opacity:.45}
+</style></head><body>
+<h1>봄 와이어프레임: 고장</h1>
+<p class="sub">390 폭 전체 길이. 흑백 회색 상자, 시스템 글꼴. 「예시」 표시는 지어낸 값. 근거 장은 docs/ia-flow.md 기준.</p>
+<div class="stage" id="stage">
+<div class="col"><h2>증상 고르기 (첫 화면)</h2><div class="phone full" id="list"><div class="scroll">
+<header class="reg head"><i class="n">L1</i><b class="title">고장</b><span class="btn small">우리 집</span></header>
+<div class="reg"><i class="n">L2</i><div class="seg"><span class="on">증상</span><span>우리 집 설비</span><span>고친 기록</span></div></div>
+<div class="reg"><i class="n">L3</i><div class="row" style="margin:0"><span class="btn grow search">증상 검색 (예: 변기, 물 샘)</span></div></div>
+<div class="reg"><i class="n">L4</i><p class="lbl">그룹</p><div class="row" style="margin:0"><span class="gbtn">물</span><span class="gbtn">전기</span><span class="gbtn">난방</span></div></div>
+<div class="reg"><i class="n">L5</i><p class="lbl">자주 찾는 증상 <em class="ex">예시</em></p>
+<div class="sym"><span>변기 막힘<small>물</small></span><span>&rsaquo;</span></div><div class="sym"><span>싱크대 물 안 내려감<small>물</small></span><span>&rsaquo;</span></div><div class="sym"><span>물 샘<small>물</small></span><span>&rsaquo;</span></div><div class="sym"><span>차단기 내려감<small>전기</small></span><span>&rsaquo;</span></div><div class="sym"><span>콘센트 안 됨<small>전기</small></span><span>&rsaquo;</span></div><div class="sym"><span>보일러 꺼짐<small>난방</small></span><span>&rsaquo;</span></div><div class="sym"><span>온수 안 나옴<small>난방</small></span><span>&rsaquo;</span></div>
+<p class="cap">그룹을 누르면 그 그룹의 증상만 목록에 보임</p></div>
+<div class="reg suggest"><i class="n">L6</i><span class="slot">자리 (검색 결과 없을 때만)</span><div class="line"><span>찾는 증상 없음</span><span class="btn small">증상 이름 남기기</span></div></div>
+</div><div class="tabwrap rel"><span class="tabn"><i class="n">L7</i></span><nav class="tabs" style="grid-template-columns:repeat(5,1fr)"><div class="tab"><span class="ico"></span><span>메인</span></div><div class="tab"><span class="ico"></span><span>이사</span></div><div class="tab on"><span class="ico"></span><span>고장</span></div><div class="tab"><span class="ico"></span><span>장보기</span></div><div class="tab"><span class="ico"></span><span>관리</span></div></nav></div></div></div>
+<div class="col"><h2>증상 카드: 변기 막힘</h2><div class="pair" id="cardwrap"><div class="phone full" id="card"><div class="scroll">
+<header class="reg head edithead"><i class="n">C1</i><span class="btn small">&lsaquo; 뒤로</span><b class="title sm">변기 막힘</b><span class="chip dark">물</span></header>
+<div class="reg"><i class="n">C2</i><div class="line" style="margin:0"><span>물이 넘치거나 전기 근처로 번짐</span><span class="btn small">위험 신호</span></div></div>
+<div class="reg"><i class="n">C3</i><p class="sech">지금 할 일</p><div class="step"><b>1</b><span>물 내리기 멈춤</span></div><div class="step"><b>2</b><span>바닥에 수건 깔기</span></div><div class="step"><b>3</b><span>변기 아래 밸브 잠그기 (위치는 우리 집 설비에서 확인)</span></div><span class="btn small">우리 집 설비 보기</span></div>
+<div class="reg"><i class="n">C4</i><p class="sech">직접 해 보기</p><p class="lbl">준비물: 뚫어뻥, 고무장갑</p><div class="step"><b>1</b><span>뚫어뻥을 구멍에 완전히 덮기</span></div><div class="step"><b>2</b><span>천천히 누르고 세게 당기기, 반복</span></div><div class="step"><b>3</b><span>물이 내려가면 물 한 번 내려 확인</span></div><p class="cap">단계별 시간과 횟수는 본 문구 자리</p></div>
+<div class="reg"><i class="n">C5</i><p class="sech">멈출 때</p><div class="step stop"><span>횟수를 채워도 그대로</span></div><div class="step stop"><span>물이 계속 차오름</span></div><div class="step stop"><span>바닥으로 물이 샘</span></div><p class="cap">하나라도 해당하면 아래 부를 사람으로</p></div>
+<div class="reg"><i class="n">C6</i><p class="sech">부를 사람·시세</p>
+<div class="call first"><span><b>관리실</b></span><span class="no">우리 집 설비의 번호 자리</span></div>
+<div class="call"><span>집주인</span><span class="no">우리 집의 연락처 자리</span></div>
+<div class="call"><span>배관 업체</span><span class="btn small">업체 찾기</span></div>
+<div class="price">시세 범위 자리</div>
+<p class="cap">관리실 번호가 우리 집에 없으면 「관리실 번호 넣기」 버튼으로 바뀜</p></div>
+<div class="reg"><i class="n">C7</i><p class="sech">누가 내나</p>
+<p class="lbl">우리 집 계약 유형 (없을 때만 보임)</p>
+<div class="row"><span class="chip">전세</span><span class="chip">월세</span><span class="chip">자가</span><span class="chip dark">건너뛰기</span></div>
+<div class="price" style="text-align:left">세입자·집주인 부담 일반 기준 문구 자리</div>
+<span class="btn wide">집주인 문자 초안</span></div>
+<div class="reg"><i class="n">C8</i><span class="btn strong wide">고친 기록에 남기기</span><p class="cap" style="margin-top:6px;text-align:center">날짜·증상·비용·사진</p></div>
+</div><div class="tabwrap rel"><span class="tabn"><i class="n">C9</i></span><nav class="tabs" style="grid-template-columns:repeat(5,1fr)"><div class="tab"><span class="ico"></span><span>메인</span></div><div class="tab"><span class="ico"></span><span>이사</span></div><div class="tab on"><span class="ico"></span><span>고장</span></div><div class="tab"><span class="ico"></span><span>장보기</span></div><div class="tab"><span class="ico"></span><span>관리</span></div></nav></div></div><div class="side" style="width:310px">
+<h4>상태 변형 1: 위험 신호 (전화 안내만)</h4>
+<div class="reg"><i class="n">V1</i>
+<div class="danger"><b>직접 하지 말고 전화</b>물이 전기 시설 근처로 번지는 중 <em class="ex">예시</em></div>
+<div class="call first"><span><b>관리실</b></span><span class="no">번호 자리</span></div>
+<div class="call"><span>긴급 전화 119</span><span class="btn small">전화</span></div>
+<div class="call"><span>집주인</span><span class="no">번호 자리</span></div>
+<p class="cap">지금 할 일 이하 칸은 모두 숨김. 「위험 아님, 일반 안내로」 링크 하나만 남김</p></div>
+<h4 style="margin-top:22px">상태 변형 2: 누가 내나 (계약 유형별)</h4>
+<div class="reg"><i class="n">V2</i><p class="lbl">자가</p><div class="price dim" style="border-style:solid">누가 내나 칸 전체 숨김</div><p class="lbl">전세·월세 선택 뒤</p><div class="price" style="text-align:left">선택한 유형 표시, 기준 문구 자리, 「유형 바꾸기」</div></div>
+</div></div></div>
+</div>
+<section class="notes"><h2>번호별 설명</h2><ol><li><span class="k">L1</span><span>고장 봄 머리. 제목과 우리 집 입구(작은 버튼).</span><span class="src">9장 우리 집 입구, 7장 고장</span></li><li><span class="k">L2</span><span>봄 안 전환(세그먼트): 증상(활성) · 우리 집 설비 · 고친 기록.</span><span class="src">7장 안쪽 화면 안내, 고장 표</span></li><li><span class="k">L3</span><span>증상 검색. 급할 때 한 번에 닿는 자리라 맨 위에 둠.</span><span class="src">3장 표, 8장 민호 2</span></li><li><span class="k">L4</span><span>그룹 세 칸: 물·전기·난방.</span><span class="src">3장 표, 7장 증상 고르기</span></li><li><span class="k">L5</span><span>자주 찾는 증상 목록. 행마다 그룹 이름 표시. 증상 이름은 예시.</span><span class="src">7장 증상 고르기</span></li><li><span class="k">L6</span><span>검색 결과가 없을 때만 보이는 자리(임의 추가).</span><span class="src">임의</span></li><li><span class="k">L7</span><span>하단 탭 다섯 칸, 고장 활성.</span><span class="src">6장 정한 것</span></li><li><span class="k">C1</span><span>증상 카드 머리. 증상 이름과 그룹.</span><span class="src">7장 증상 카드</span></li><li><span class="k">C2</span><span>위험 신호 확인 한 줄. 누르면 오른쪽 상태 변형 1(전화 안내만).</span><span class="src">7장 증상 카드, F3</span></li><li><span class="k">C3</span><span>지금 할 일. 짧은 단계 목록, 밸브 위치는 우리 집 설비로 연결.</span><span class="src">7장 증상 카드·우리 집 설비</span></li><li><span class="k">C4</span><span>직접 해 보기. 준비물과 단계. 본문 시간·횟수는 문구 자리.</span><span class="src">7장 증상 카드</span></li><li><span class="k">C5</span><span>멈출 때. 해당하면 바로 아래 부를 사람으로.</span><span class="src">7장 증상 카드</span></li><li><span class="k">C6</span><span>부를 사람·시세. 관리실 번호가 맨 위(굵은 테두리), 시세는 「시세 범위 자리」.</span><span class="src">8장 시나리오로 바뀐 것 3</span></li><li><span class="k">C7</span><span>누가 내나. 계약 유형이 없을 때만 묻고 건너뛰기 가능. 자가면 칸 전체 숨김(변형 2).</span><span class="src">8장 시나리오로 바뀐 것 2·4</span></li><li><span class="k">C8</span><span>기록 버튼. 고친 기록 화면으로 저장.</span><span class="src">7장 증상 카드 나가는 곳</span></li><li><span class="k">C9</span><span>하단 탭, 고장 활성.</span><span class="src">6장</span></li><li><span class="k">V1</span><span>상태 변형 1. 위험 신호면 전화 안내만 남김.</span><span class="src">7장 증상 카드</span></li><li><span class="k">V2</span><span>상태 변형 2. 자가는 숨김, 전세·월세는 선택값 표시(임의 추가).</span><span class="src">8장 지영·태오</span></li></ol></section>
+</body></html>
