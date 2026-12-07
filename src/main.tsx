@@ -1,6 +1,12 @@
+import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import 'pretendard/dist/web/variable/pretendardvariable.css'
-import './style.css'
+import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css'
+import './design/tokens.css'
+import './design/base.css'
 import { App } from './App'
 
-createRoot(document.getElementById('root')!).render(<App />)
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+)
