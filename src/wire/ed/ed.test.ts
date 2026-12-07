@@ -1,0 +1,14 @@
+import { describe, expect, test } from 'vitest'
+import { IA_STATE_KEYS } from '../../design/ia-data'
+import { screen } from './index'
+
+describe('ED 와이어', () => {
+  test('상태 key 가 문서와 일치', () => {
+    expect(screen.id).toBe('ed')
+    expect(screen.states.map((s) => `ed-${s.key}`).sort()).toEqual(IA_STATE_KEYS.filter((k) => k.startsWith('ed-')).sort())
+  })
+  test('첫 상태와 em-dash', () => {
+    expect(screen.states[0]?.key).toBe('all')
+    for (const s of screen.states) expect(s.label).not.toContain('—')
+  })
+})

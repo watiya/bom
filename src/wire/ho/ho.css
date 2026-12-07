@@ -1,0 +1,43 @@
+/* HO 우리 집 와이어. 틀은 ../mn/wf.css */
+.ho-f {
+  display: block;
+  margin-bottom: 10px;
+}
+.ho-f > span {
+  display: block;
+  font-size: 11px;
+  color: #555;
+  margin-bottom: 3px;
+}
+.ho-in {
+  background: #fff;
+  border: 1px solid #999;
+  border-radius: 6px;
+  padding: 9px;
+  min-height: 36px;
+  font-size: 13px;
+}
+.ho-in.empty {
+  color: #999;
+}
+.ho-seg {
+  display: flex;
+  gap: 4px;
+}
+.ho-seg i {
+  flex: 1;
+  text-align: center;
+  font-style: normal;
+  background: #fff;
+  border: 1px solid #999;
+  border-radius: 6px;
+  padding: 8px 0;
+}
+.ho-seg i.on {
+  background: #222;
+  color: #fff;
+  border-color: #222;
+}
+.ho-set {
+  margin-top: 4px;
+}

@@ -1,0 +1,61 @@
+/* ED 봄 편집 와이어. 틀은 ../mn/wf.css */
+.ed-list {
+  padding: 8px;
+}
+.ed-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #fff;
+  border: 1px solid #999;
+  border-radius: 6px;
+  padding: 8px;
+  margin-bottom: 6px;
+}
+.ed-row.off {
+  background: #f4f4f4;
+  color: #888;
+}
+.ed-handle {
+  color: #888;
+  letter-spacing: -6px;
+  font-size: 14px;
+  width: 16px;
+  padding-left: 3px;
+  text-align: center;
+}
+.ed-handle.dim,
+.ed-arrows.dim {
+  opacity: 0.35;
+}
+.ed-name {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ed-name small {
+  color: #666;
+  font-size: 11px;
+}
+.ed-arrows {
+  display: flex;
+  gap: 3px;
+}
+.ed-preview {
+  background: #eee;
+}
+.ed-preview .wf-tabs {
+  position: static;
+  border: 1px solid #999;
+  border-radius: 6px;
+  padding: 8px 4px;
+}
+.ed-note {
+  background: #fff;
+  border: 1px solid #777;
+  border-radius: 6px;
+  padding: 7px 9px;
+  font-size: 12.5px;
+  margin: 0 0 10px;
+}

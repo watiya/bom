@@ -1,0 +1,165 @@
+/* MV 이사 와이어. 틀은 ../mn/wf.css */
+.mv-steps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin: 6px 0;
+}
+.mv-step {
+  text-align: center;
+  font-size: 11px;
+  background: #e8e8e8;
+  border: 1px solid #aaa;
+  border-radius: 6px;
+  padding: 6px 2px;
+  color: #777;
+}
+.mv-step i {
+  display: block;
+  font-style: normal;
+  font-weight: 700;
+}
+.mv-step.now {
+  background: #222;
+  color: #fff;
+  border-color: #222;
+}
+.mv-step.done {
+  background: #cfcfcf;
+  color: #444;
+}
+.mv-in {
+  background: #fff;
+  border: 1px solid #999;
+  border-radius: 6px;
+  padding: 9px;
+  color: #999;
+  margin-bottom: 8px;
+}
+.mv-in.search {
+  padding-left: 30px;
+  position: relative;
+}
+.mv-in.search::before {
+  content: '';
+  position: absolute;
+  left: 10px;
+  top: 11px;
+  width: 11px;
+  height: 11px;
+  border: 2px solid #999;
+  border-radius: 50%;
+}
+.mv-bar {
+  position: relative;
+  height: 14px;
+  background: #e2e2e2;
+  border: 1px solid #999;
+  border-radius: 7px;
+  margin: 6px 0 4px;
+}
+.mv-bar i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: #aaa;
+  border-radius: 7px;
+}
+.mv-bar b {
+  position: absolute;
+  top: -4px;
+  width: 4px;
+  height: 20px;
+  background: #222;
+}
+.mv-cmp {
+  display: grid;
+  grid-template-columns: 70px repeat(3, 1fr);
+  gap: 4px;
+  font-size: 11px;
+}
+.mv-cmp > div {
+  background: #fff;
+  border: 1px solid #999;
+  border-radius: 4px;
+  padding: 6px 4px;
+  min-height: 30px;
+  text-align: center;
+}
+.mv-cmp > .h {
+  background: #e8e8e8;
+  font-weight: 700;
+}
+.mv-cmp > .l {
+  background: #eee;
+  text-align: left;
+  color: #555;
+}
+.mv-chk {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  background: #fff;
+  border: 1px solid #999;
+  border-radius: 6px;
+  padding: 10px;
+  margin-bottom: 6px;
+}
+.mv-chk .bx {
+  width: 22px;
+  height: 22px;
+  border: 2px solid #555;
+  border-radius: 4px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  line-height: 1;
+}
+.mv-chk.done {
+  color: #888;
+  background: #f4f4f4;
+}
+.mv-chk.done .bx {
+  background: #222;
+  color: #fff;
+  border-color: #222;
+}
+.mv-chk.big {
+  padding: 16px 12px;
+  font-size: 17px;
+}
+.mv-chk small {
+  display: block;
+  font-size: 11px;
+  color: #666;
+}
+.mv-photo {
+  width: 46px;
+  height: 46px;
+  background: linear-gradient(45deg, transparent 47%, #999 48%, #999 52%, transparent 53%), linear-gradient(-45deg, transparent 47%, #999 48%, #999 52%, transparent 53%), #e2e2e2;
+  border: 1px solid #999;
+  border-radius: 4px;
+  flex: none;
+}
+.mv-cand {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  background: #fff;
+  border: 1px solid #999;
+  border-radius: 6px;
+  padding: 8px;
+  margin-bottom: 6px;
+}
+.mv-cand.sel {
+  border: 2px solid #222;
+}
+.mv-cand .t {
+  flex: 1;
+}
+.mv-cand small {
+  display: block;
+  font-size: 11px;
+  color: #666;
+}

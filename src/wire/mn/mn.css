@@ -1,0 +1,50 @@
+/* MN 메인 와이어. 틀은 wf.css */
+.mn-block {
+  padding: 10px 10px 4px;
+}
+.mn-block .wf-row:last-child {
+  margin-bottom: 4px;
+}
+.mn-hint {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 10px;
+}
+.mn-hint .t {
+  flex: 1;
+  background: #fff;
+  border: 1px solid #999;
+  border-radius: 6px;
+  padding: 7px 9px;
+  font-size: 12.5px;
+}
+.mn-ghost {
+  border: 1px dashed #888;
+  border-radius: 6px;
+  padding: 10px;
+  text-align: center;
+  color: #777;
+  font-size: 12px;
+  background: #ececec;
+}
+.mn-block {
+  padding: 8px 10px 2px;
+}
+.mn-block .wf-bhead {
+  margin-bottom: 6px;
+}
+.mn-block .wf-btn.grow {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 2px;
+  padding: 5px 8px;
+}
+.mn-block .wf-btn.grow small {
+  flex-basis: 100%;
+  text-align: center;
+}
+.mn-block .wf-line {
+  padding: 5px 9px;
+}
