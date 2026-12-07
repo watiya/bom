@@ -639,7 +639,7 @@ export const IA_STATES: { screen: string; keys: string[]; text: string; wire: st
   { screen: 'CR-CHK', keys: ['cr-chk'], text: '계절 점검 기본 목록, 켜고 끄기', wire: '없음' },
   { screen: 'CR-CT', keys: ['cr-ct-nohome', 'cr-ct', 'cr-ct-near'], text: '만기일 없음 · 갱신 알림 · 만기 가까움(이사 봄 다시 켜기 제안)', wire: '없음' },
   { screen: 'HO', keys: ['ho-empty', 'ho-set'], text: '비어 있음 · 채워짐', wire: '없음' },
-  { screen: 'ST', keys: ['st'], text: '봄 편집 · 백업 · 복원 · 정보 · 출처', wire: '없음' },
+  { screen: 'ST', keys: ['st-main'], text: '봄 편집 · 백업 · 복원 · 정보 · 출처', wire: '없음' },
 ]
 
 export const IA_STATE_KEYS: string[] = IA_STATES.flatMap((s) => s.keys)
