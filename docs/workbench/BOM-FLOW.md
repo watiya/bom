@@ -273,3 +273,5 @@ IA 정본은 짝 문서 `BOM-IA.md`. 화면 ID(MN · ED · HO · ST · MV · FX 
 - 결정 필요 2~23 은 각 항목의 제안대로 확정(사용자). 4번은 고장 머리 「우리 집」 버튼을 빼는 쪽.
 - 남은 것: 1번 서비스 이름(집에서), 18번 자료 출처(실거래·쇼핑몰 가격·수리 시세).
 - 척추 흐름 F1 → F2 → F3 확정.
+
+- FigJam: https://www.figma.com/board/iJZ8gNLDUL4dzk71hHQmsW (Flow 지도 + IA 트리, 개인 계정 brainchild.idea)
