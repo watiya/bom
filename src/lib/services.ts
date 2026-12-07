@@ -13,9 +13,9 @@ export interface Service {
 }
 
 export const SERVICES: Record<ServiceId, Service> = {
-  move: { id: 'move', name: '이사해봄', tab: '이사', desc: '전월세 가격 확인, 이사 준비', url: 'https://isahaebom.brainchild.studio', logo: '/logos/isahaebom.svg' },
-  fix: { id: 'fix', name: '고쳐봄', tab: '고장', desc: '집 고장 응급 대처', url: 'https://gochyeobom.brainchild.studio', logo: '/logos/gochyeobom.svg' },
-  shop: { id: 'shop', name: '골라봄', tab: '장보기', desc: '생필품 단위 가격 비교', url: 'https://golabom.brainchild.studio', logo: '/logos/golabom.svg' },
+  move: { id: 'move', name: '이사해봄', tab: '이사', desc: '전월세 가격 확인, 이사 준비', url: 'https://isahaebom.brainchild.studio/?embed=1', logo: '/logos/isahaebom.svg' },
+  fix: { id: 'fix', name: '고쳐봄', tab: '고장', desc: '집 고장 응급 대처', url: 'https://gochyeobom.brainchild.studio/?embed=1', logo: '/logos/gochyeobom.svg' },
+  shop: { id: 'shop', name: '골라봄', tab: '장보기', desc: '생필품 단위 가격 비교', url: 'https://golabom.brainchild.studio/?embed=1', logo: '/logos/golabom.svg' },
 }
 
 export const ALL_IDS: ServiceId[] = ['move', 'fix', 'shop']
