@@ -13,6 +13,8 @@ export interface Candidate {
   rent: number
   /** 전용면적 ㎡, 모르면 0 */
   area: number
+  /** 층 (적은 그대로, 비면 모름) */
+  floor: string
   /** 담을 때 실거래 자료로 구한 중앙값 대비 %, 자료가 없었으면 null */
   vs: number | null
   memo: string
@@ -44,6 +46,7 @@ export function normalizeCandidates(raw: unknown): Candidate[] {
       dep: num(r.dep),
       rent: num(r.rent),
       area: num(r.area),
+      floor: typeof r.floor === 'string' ? r.floor.trim().slice(0, 8) : '',
       vs: typeof r.vs === 'number' && Number.isFinite(r.vs) ? r.vs : null,
       memo: typeof r.memo === 'string' ? r.memo.slice(0, MEMO_MAX) : '',
       photos: Array.isArray(r.photos) ? (r.photos as unknown[]).filter((p): p is string => typeof p === 'string').slice(0, PHOTO_MAX) : [],

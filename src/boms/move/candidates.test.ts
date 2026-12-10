@@ -3,18 +3,22 @@ import { addCandidate, archiveMove, CAND_MAX, comparable, current, EMPTY_CONTRAC
 import { normalizeChecks } from './contract'
 import { won } from './rent'
 
-const c = (id: string, o: Partial<Candidate> = {}): Candidate => ({ id, name: `건물${id}`, deal: 'jeonse', type: 'apt', dep: 30000, rent: 0, area: 30, vs: null, memo: '', photos: [], addedAt: '2026-12-01', past: false, ...o })
+const c = (id: string, o: Partial<Candidate> = {}): Candidate => ({ id, name: `건물${id}`, deal: 'jeonse', type: 'apt', dep: 30000, rent: 0, area: 30, floor: '', vs: null, memo: '', photos: [], addedAt: '2026-12-01', past: false, ...o })
 
 describe('후보 저장값', () => {
   it('이름 없는 항목과 잘못된 값은 거름', () => {
     const l = normalizeCandidates([{ id: 'a', name: ' 건물 ', deal: 'x', type: 'zzz', dep: -5, area: 'a', photos: ['p1', 3] }, { id: 'b', name: '' }, null, { name: 'x' }])
     expect(l).toHaveLength(1)
-    expect(l[0]).toMatchObject({ name: '건물', deal: 'jeonse', type: 'apt', dep: 0, area: 0, photos: ['p1'], vs: null, past: false })
+    expect(l[0]).toMatchObject({ name: '건물', deal: 'jeonse', type: 'apt', dep: 0, area: 0, floor: '', photos: ['p1'], vs: null, past: false })
   })
   it('배열이 아니면 빈 목록, 가득 차면 잘라 냄', () => {
     expect(normalizeCandidates('x')).toEqual([])
     const many = Array.from({ length: CAND_MAX + 5 }, (_, i) => ({ id: String(i), name: `n${i}` }))
     expect(normalizeCandidates(many)).toHaveLength(CAND_MAX)
+  })
+  it('층은 8자까지', () => {
+    expect(normalizeCandidates([{ id: 'a', name: 'n', floor: ' 3 ' }])[0].floor).toBe('3')
+    expect(normalizeCandidates([{ id: 'a', name: 'n', floor: '123456789012' }])[0].floor).toHaveLength(8)
   })
   it('메모는 300자까지', () => {
     expect(normalizeCandidates([{ id: 'a', name: 'n', memo: 'a'.repeat(400) }])[0].memo).toHaveLength(300)
