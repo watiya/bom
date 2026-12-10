@@ -42,7 +42,7 @@ export function Header() {
 }
 
 /** 봄 화면 머리줄: 왼쪽 「‹ 메인」 또는 「‹ 뒤로」, 가운데 이름, 오른쪽 칩 · 단추 */
-export function SubHeader({ back = '메인', backTo, title, icon, right }: { back?: '메인' | '뒤로'; backTo?: string; title: string; icon?: ServiceId; right?: ReactNode }) {
+export function SubHeader({ back = '메인', backTo, title, icon, right }: { back?: string; backTo?: string; title: string; icon?: ServiceId; right?: ReactNode }) {
   const to = backTo ?? (back === '메인' ? '/' : null)
   return (
     <header className="hd sub">

@@ -45,7 +45,7 @@ export default function ContractPage() {
   const checks = m.contract.checks
   const toggle = (id: string) => saveContract({ ...loadContract(), checks: { ...loadContract().checks, [id]: !loadContract().checks[id] } })
   return (
-    <BomFrame bom="move" title="계약 확인" back="뒤로" backTo="/move/candidates">
+    <BomFrame bom="move" title="계약 확인" back="후보" backTo="/move/candidates">
       <h1>
         <span>계약 전에</span>볼 것 확인
       </h1>

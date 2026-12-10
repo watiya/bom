@@ -190,7 +190,7 @@ export default function Ppl() {
   const { house } = useSplit()
   // 처음 만들 때는 「나누기」 머리줄 그대로, 고칠 때는 뒤로
   return (
-    <BomFrame bom="split" back={house ? '뒤로' : '메인'} backTo={house ? '/split' : undefined} title={house ? '같이 사는 사람' : undefined}>
+    <BomFrame bom="split" back={house ? '정산' : '메인'} backTo={house ? '/split' : undefined} title={house ? '같이 사는 사람' : undefined}>
       {house ? <Edit house={house} /> : <First />}
     </BomFrame>
   )

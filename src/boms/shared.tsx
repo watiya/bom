@@ -7,7 +7,7 @@ import { getServices, setServices, useServices } from '../lib/store'
 import type { BomModule } from './types'
 
 /** 봄 안 화면의 틀: 머리줄 + 하단 탭 + 봄 강조색. 탭 밖 봄이면 알약 없음. 열 때마다 「마지막으로 연 날」을 적는다 */
-export function BomFrame({ bom, title, back = '메인', backTo, right, noTab, children }: { bom: ServiceId; title?: string; back?: '메인' | '뒤로'; backTo?: string; right?: ReactNode; noTab?: boolean; children: ReactNode }) {
+export function BomFrame({ bom, title, back = '메인', backTo, right, noTab, children }: { bom: ServiceId; title?: string; back?: string; backTo?: string; right?: ReactNode; noTab?: boolean; children: ReactNode }) {
   const s = useServices()
   useEffect(() => {
     const cur = getServices()
@@ -16,7 +16,7 @@ export function BomFrame({ bom, title, back = '메인', backTo, right, noTab, ch
   const keys = tabIds(s)
   return (
     <Screen accent={bom} noTab={noTab}>
-      <SubHeader back={back} backTo={backTo} title={title ?? SERVICES[bom].name} icon={back === '메인' ? bom : undefined} right={right} />
+      <SubHeader back={back} backTo={backTo} title={title ?? SERVICES[bom].name} icon={bom} right={right} />
       <div className="body">{children}</div>
       {!noTab && <Tab keys={keys} active={keys.includes(bom) ? bom : null} />}
     </Screen>
