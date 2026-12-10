@@ -1,0 +1,268 @@
+// FX-LOG 고친 기록: 올해 수리비 · 기록 목록 · 내보내기 · 재점검 일정 · 버리는 법 (시안 fix/FX-LOG.html)
+import { useState } from 'react'
+import { navigate } from '../../router'
+import { BomFrame } from '../shared'
+import { Act, Btn, Dialog, Empty, Field, Input, Opts, Sheet } from '../../ui'
+import { enable, todayStr } from '../../lib/services'
+import { getServices, notifyChange, setServices, useServices, useStoreVersion } from '../../lib/store'
+import { symptoms } from './data'
+import { METHOD_LABEL, PAYER_LABEL, addEntry, loadLog, newId, parseNewParam, removeEntry, saveLog, toCsv, updateEntry, won, yearSummary, type LogEntry, type LogInput, type Method, type Payer } from './log'
+import { FxNav, PhotoField, Spacer, type PhotoDraft } from './parts'
+import { deletePhoto, logPhotoKey, putPhoto } from './photos'
+
+const CUSTOM = '__custom'
+const methodItems = (Object.keys(METHOD_LABEL) as Method[]).map((id) => ({ id, label: METHOD_LABEL[id] }))
+const payerItems = (Object.keys(PAYER_LABEL) as Payer[]).map((id) => ({ id, label: PAYER_LABEL[id] }))
+const dot = (d: string) => d.replaceAll('-', '.')
+
+interface Draft {
+  id: string | null
+  date: string
+  pick: string
+  custom: string
+  method: Method
+  cost: string
+  payer: Payer
+  vendor: string
+  phone: string
+  memo: string
+  hadPhoto: boolean
+}
+
+const blank = (symptomId?: string | null): Draft => ({
+  id: null,
+  date: todayStr(),
+  pick: symptoms.some((s) => s.id === symptomId) ? symptomId! : '',
+  custom: '',
+  method: 'self',
+  cost: '',
+  payer: 'me',
+  vendor: '',
+  phone: '',
+  memo: '',
+  hadPhoto: false,
+})
+
+function fromEntry(e: LogEntry): Draft {
+  const known = !!e.symptomId && symptoms.some((s) => s.id === e.symptomId)
+  return { id: e.id, date: e.date, pick: known ? e.symptomId! : CUSTOM, custom: known ? '' : e.title, method: e.method, cost: e.cost ? String(e.cost) : '', payer: e.payer, vendor: e.vendor, phone: e.phone, memo: e.memo, hadPhoto: e.hasPhoto }
+}
+
+function Form({ initial, onSave, onDelete, onClose }: { initial: Draft; onSave: (d: Draft, photo: PhotoDraft) => void; onDelete?: () => void; onClose: () => void }) {
+  const [d, setD] = useState(initial)
+  const [photo, setPhoto] = useState<PhotoDraft>({ blob: null, drop: false })
+  const [ask, setAsk] = useState(false)
+  const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((p) => ({ ...p, [k]: v }))
+  const title = d.pick === CUSTOM || !d.pick ? d.custom.trim() : (symptoms.find((s) => s.id === d.pick)?.title ?? '')
+  const valid = title.length > 0 && !!d.date
+  return (
+    <>
+      <Sheet
+        title={d.id ? '기록 고치기' : '기록 추가'}
+        onClose={onClose}
+        foot={
+          <Btn kind="pri" dis={!valid} onClick={() => valid && onSave(d, photo)}>
+            저장
+          </Btn>
+        }
+      >
+        <div className="fxform">
+          <Field label="날짜">
+            <Input label="날짜" type="date" value={d.date} onChange={(v) => set('date', v)} />
+          </Field>
+          <Field label="증상">
+            <select className="inp val" aria-label="증상" value={d.pick} onChange={(e) => set('pick', e.target.value)}>
+              <option value="" disabled>
+                증상 고르기
+              </option>
+              {symptoms.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.title}
+                </option>
+              ))}
+              <option value={CUSTOM}>직접 입력</option>
+            </select>
+          </Field>
+          {d.pick === CUSTOM && (
+            <Field label="증상 이름">
+              <Input label="증상 이름" value={d.custom} onChange={(v) => set('custom', v.slice(0, 40))} placeholder="예: 방문 손잡이 헐거움" />
+            </Field>
+          )}
+          <Field label="고친 방법">
+            <Opts items={methodItems} on={d.method} onPick={(v) => v && set('method', v)} />
+          </Field>
+          <Field label="비용(원)">
+            <Input label="비용" value={d.cost ? Number(d.cost).toLocaleString('ko-KR') : ''} onChange={(v) => set('cost', v.replace(/\D/g, '').slice(0, 9))} placeholder="0" />
+          </Field>
+          <Field label="낸 사람">
+            <Opts items={payerItems} on={d.payer} onPick={(v) => v && set('payer', v)} />
+          </Field>
+          {d.method === 'pro' && (
+            <>
+              <Field label="업체 이름">
+                <Input label="업체 이름" value={d.vendor} onChange={(v) => set('vendor', v.slice(0, 30))} />
+              </Field>
+              <Field label="업체 전화">
+                <Input label="업체 전화" type="tel" value={d.phone} onChange={(v) => set('phone', v.slice(0, 20))} />
+              </Field>
+            </>
+          )}
+          <Field label="메모">
+            <textarea className="inp val" aria-label="메모" rows={3} value={d.memo} maxLength={500} placeholder="원인, 부품, 다음에 볼 것" onChange={(e) => set('memo', e.target.value)} />
+          </Field>
+          <PhotoField storeKey={d.id ? logPhotoKey(d.id) : ''} had={d.hadPhoto} value={photo} onChange={setPhoto} />
+          {onDelete && (
+            <>
+              <Spacer />
+              <Btn kind="danger" block onClick={() => setAsk(true)}>
+                이 기록 지우기
+              </Btn>
+            </>
+          )}
+        </div>
+      </Sheet>
+      {ask && onDelete && (
+        <Dialog
+          title="이 기록 지우기"
+          text="지우면 되돌릴 수 없음"
+          onClose={() => setAsk(false)}
+        >
+          <Btn onClick={() => setAsk(false)}>취소</Btn>
+          <Btn kind="ink" onClick={onDelete}>
+            지우기
+          </Btn>
+        </Dialog>
+      )}
+    </>
+  )
+}
+
+function download(name: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+/** 재점검 일정: 관리의 직접 일로(「고장에서」). 관리가 꺼져 있으면 켠 뒤 간다 */
+function recheck(title: string) {
+  setServices(enable(getServices(), 'care'))
+  navigate(`/care/add?from=fix&title=${encodeURIComponent(title)}`)
+}
+
+export function Log() {
+  useStoreVersion()
+  const services = useServices()
+  const list = loadLog()
+  const [draft, setDraft] = useState<Draft | null>(() => {
+    const id = parseNewParam(window.location.search)
+    return id ? blank(id) : null
+  })
+  const year = new Date().getFullYear()
+  const sum = yearSummary(list, year)
+  const discardOn = !services.off.includes('discard')
+
+  const close = () => {
+    setDraft(null)
+    if (window.location.search) navigate('/fix/log', true)
+  }
+  const commit = (next: LogEntry[]) => {
+    saveLog(next)
+    notifyChange()
+  }
+  const onSave = async (d: Draft, photo: PhotoDraft) => {
+    const title = d.pick === CUSTOM || !d.pick ? d.custom.trim() : symptoms.find((s) => s.id === d.pick)!.title
+    const id = d.id ?? newId()
+    try {
+      if (photo.blob) await putPhoto(logPhotoKey(id), photo.blob)
+      else if (photo.drop && d.id) await deletePhoto(logPhotoKey(id))
+    } catch {
+      /* 사진 저장 실패는 기록 저장을 막지 않음 */
+    }
+    const input: LogInput = {
+      date: d.date,
+      title,
+      symptomId: d.pick && d.pick !== CUSTOM ? d.pick : undefined,
+      method: d.method,
+      cost: Number(d.cost) || 0,
+      payer: d.payer,
+      vendor: d.method === 'pro' ? d.vendor.trim() : '',
+      phone: d.method === 'pro' ? d.phone.trim() : '',
+      memo: d.memo.trim(),
+      hasPhoto: photo.blob ? true : photo.drop ? false : d.hadPhoto,
+    }
+    commit(d.id ? updateEntry(list, d.id, input) : addEntry(list, input, id))
+    close()
+  }
+  const onDelete = async () => {
+    if (!draft?.id) return
+    try {
+      await deletePhoto(logPhotoKey(draft.id))
+    } catch {
+      /* 없어도 됨 */
+    }
+    commit(removeEntry(list, draft.id))
+    close()
+  }
+
+  return (
+    <BomFrame bom="fix">
+      <FxNav on="고친 기록" />
+      <div className="sum">
+        <div className="k">올해 수리비</div>
+        <div className="n">
+          {sum.total.toLocaleString('ko-KR')}
+          <small>원</small>
+        </div>
+        <div className="c">{sum.count}건</div>
+      </div>
+      <div className="btnrow">
+        <Btn kind="pri" onClick={() => setDraft(blank())}>
+          기록 추가
+        </Btn>
+        <Btn dis={list.length === 0} onClick={() => download(`고친기록-${todayStr()}.csv`, toCsv(list))}>
+          내보내기
+        </Btn>
+      </div>
+      {list.length === 0 ? (
+        <>
+          <Spacer />
+          <Empty title="아직 고친 기록 없음" sub="고치거나 업체를 부른 날 남겨 두면, 이사 나갈 때 비용과 업체를 그대로 넘겨줄 수 있음" />
+        </>
+      ) : (
+        <>
+          <div className="sec">
+            <h2>기록</h2>
+            <span className="cnt">{list.length}건</span>
+          </div>
+          <div className="tl">
+            {list.map((e) => (
+              <div className="entry" key={e.id}>
+                <div className="tr" role="button" tabIndex={0} onClick={() => setDraft(fromEntry(e))} onKeyDown={(k) => k.key === 'Enter' && setDraft(fromEntry(e))}>
+                  <div className="tx">
+                    <div className="t1">{e.title}</div>
+                    <div className="t2">
+                      {dot(e.date)} · {METHOD_LABEL[e.method]}
+                      {e.vendor ? ` · ${e.vendor}` : ''}
+                    </div>
+                  </div>
+                  <span className="v">{e.cost ? `${won(e.cost)} · ${PAYER_LABEL[e.payer]}` : '비용 없음'}</span>
+                </div>
+                <div className="acts">
+                  <Act onClick={() => recheck(e.title)}>재점검 일정</Act>
+                  {discardOn && <Act onClick={() => navigate(`/discard?q=${encodeURIComponent(e.title)}`)}>버리는 법</Act>}
+                </div>
+              </div>
+            ))}
+          </div>
+          {!discardOn && <p className="src">버리는 법은 버리기 봄이 켜져 있을 때만 보임</p>}
+        </>
+      )}
+      {draft && <Form key={draft.id ?? 'new'} initial={draft} onSave={onSave} onDelete={draft.id ? onDelete : undefined} onClose={close} />}
+    </BomFrame>
+  )
+}
