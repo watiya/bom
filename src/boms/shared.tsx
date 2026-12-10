@@ -63,3 +63,6 @@ export function placeholderModule(id: ServiceId, firstLine: string): BomModule {
     used: () => false,
   }
 }
+
+// 봄 안에서 「우리 집 넣기」 시트를 띄울 때 (SH-HOME)
+export { HomeSheet } from '../screens/HomeForm'
