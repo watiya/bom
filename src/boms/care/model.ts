@@ -1,5 +1,6 @@
 // 관리 봄의 모델과 계산. 화면 없이 순수 함수로만 둔다 (테스트: model.test.ts). BOM-IA 4-1 `bom:care-items:v1`
 import { daysBetween, type DateStr } from '../../lib/services'
+export type { DateStr }
 import type { HomeData } from '../../lib/home'
 
 export type Unit = 'week' | 'month' | 'year'
