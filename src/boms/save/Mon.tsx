@@ -4,7 +4,7 @@ import { Act, Btn, Hero, Src } from '../../ui'
 import { BomFrame } from '../shared'
 import { kindCompare, monthSummary, risers, totalDiffPrev } from './calc'
 import { tipsOf } from './data'
-import { CONTRACT_LABEL, KIND_LABEL, activeKinds, addMonths, billOf, monthLabel, won, type Kind } from './model'
+import { CONTRACT_LABEL, KINDS, KIND_LABEL, activeKinds, addMonths, billOf, monthLabel, won, type Kind } from './model'
 import { CmpText, MonthNav, SubTabs, bomName, dotPoint, diffWord, goBom, isBomOn } from './parts'
 import { useSheets, type Sheets } from './Sheets'
 import { setCutKind, setViewMonth, useSave } from './store'
@@ -33,7 +33,7 @@ export function Mon() {
     const c = kindCompare(bills, k, month)
     return c && (c.yoy || c.prev)
   })
-  const splitKind = kinds.find((k) => billOf(bills, k, month) && splitHas(k))
+  const splitKind = KINDS.find(splitHas)
 
   const heroSub =
     sum.count < sum.of ? `넣은 항목만 합계 · 넣은 항목 ${sum.count}/${sum.of}` : `넣은 항목 ${sum.count}/${sum.of} · ${diff === null ? '비교할 지난 기록 없음' : diff === 0 ? '지난달과 같음' : `지난달보다 ${won(Math.abs(diff))} ${diffWord(diff)}`}`

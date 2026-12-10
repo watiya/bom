@@ -89,6 +89,7 @@ function SetupSheet({ onClose }: { onClose: () => void }) {
         </Btn>
       }
     >
+      <div className="sv">
       <Field label="사는 집">
         <Chips>
           {DW.map((o) => (
@@ -138,6 +139,7 @@ function SetupSheet({ onClose }: { onClose: () => void }) {
       </Field>
       <p className="note tight">모름이면 누진 칸 숨김</p>
       {active.length === 0 && <Callout>내는 항목을 하나는 켜 두기</Callout>}
+    </div>
     </Sheet>
   )
 }
@@ -170,6 +172,7 @@ function TierSheet({ month, kwh, onClose }: TierOpts & { onClose: () => void }) 
         </Ext>
       }
     >
+    <div className="sv">
       <Pills items={['기타 계절', '하계 7~8월']} on={season === 'summer' ? '하계 7~8월' : '기타 계절'} onPick={(t) => setSeason(t === '기타 계절' ? 'base' : 'summer')} />
       <div className="t1" style={{ fontSize: 16, fontWeight: 700 }}>
         {label} {pos.stage}단계{pos.toNext === null ? ', 가장 높은 구간' : `, 다음 구간까지 ${pos.toNext.toLocaleString('ko-KR')} kWh`}
@@ -222,6 +225,7 @@ function TierSheet({ month, kwh, onClose }: TierOpts & { onClose: () => void }) 
       <Src>
         한전 요금표 시행일 {TARIFF_META.effective} · 확인 {TARIFF_META.checked}
       </Src>
+    </div>
     </Sheet>
   )
 }
@@ -313,6 +317,7 @@ function EntrySheet({ kind: kind0, month: month0, edit, now, onClose, onTier }: 
   return (
     <>
       <Sheet title="금액 넣기" onClose={onClose} foot={foot}>
+      <div className="sv">
         <Field label="항목">
           <Chips>
             {kinds.map((k) => (
@@ -383,6 +388,7 @@ function EntrySheet({ kind: kind0, month: month0, edit, now, onClose, onTier }: 
             이 달 기록 지우기
           </Btn>
         )}
+      </div>
       </Sheet>
       {ask && exists && (
         <Dialog title="기록 지우기" text={`${monthLabel(month)} ${KIND_LABEL[kind]} ${won(exists.amount)} 기록을 지움`} onClose={() => setAsk(false)}>
@@ -432,6 +438,7 @@ function PastSheet({ kind: kind0, now, onClose }: { kind?: Kind; now: Month; onC
         </Btn>
       }
     >
+    <div className="sv">
       <Chips>
         {kinds.map((k) => (
           <Pill key={k} sm on={k === kind} onClick={() => setKind(k)}>
@@ -465,6 +472,7 @@ function PastSheet({ kind: kind0, now, onClose }: { kind?: Kind; now: Month; onC
           </div>
         ))}
       </div>
+    </div>
     </Sheet>
   )
 }
