@@ -1,0 +1,41 @@
+/* 버리기 화면 전용 보조 스타일. kit 토큰만 사용 */
+.hero .ph{color:inherit;border-bottom-color:rgba(23,23,23,.55)}
+.hero.compact{padding:16px 20px 18px}
+.hero.compact .t{font-size:26px;margin:2px 0 4px}
+.search.val span{color:var(--ink)}
+.search.val span::after{content:"";display:inline-block;width:1.5px;height:18px;background:var(--ink);margin-left:2px;vertical-align:-3px}
+.callout.row{display:flex;align-items:center;gap:12px}
+.callout.row .tx{flex:1;min-width:0}
+.callout .t2{font-size:13px;color:var(--sub);font-weight:500;margin-top:2px}
+.callout.soft .t2{color:var(--point-ink);font-weight:500}
+.cta{margin-top:14px}
+.tl .rh{display:flex;align-items:center;gap:8px;padding:14px 16px 6px;font-size:15px;font-weight:700}
+.tl .rh+.lr{border-top:0}
+.rad{width:22px;height:22px;border-radius:50%;border:2px solid var(--line2);flex:none;background:#fff}
+.rad.on{border:7px solid var(--ink)}
+.stack{display:flex;flex-direction:column;gap:6px;align-items:flex-end;flex:none}
+.lsr{padding:12px 14px 12px 16px}
+.lsr+.lsr{border-top:1px solid var(--line)}
+.lsr .top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.lsr .nm{font-size:16px;font-weight:700;line-height:1.3}
+.lsr .val{font-size:15px;font-weight:600;text-align:right;flex:none;font-variant-numeric:tabular-nums}
+.lsr .val small{display:block;font-size:12px;font-weight:500;color:var(--mute);margin-top:2px}
+.lsr .bot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+.lsr .spec{font-size:13px;color:var(--mute);line-height:1.35;min-width:0}
+.lsr .acts{display:flex;gap:6px;flex:none}
+.lsr.fin .nm{color:var(--sub);font-weight:600}
+.lsr.fin .val{color:var(--sub)}
+.btn.pri.block.dis{opacity:.4}
+.inp .caret{margin-left:auto;color:var(--mute);font-size:13px}
+.hero.split{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.hero.split .btn{margin-top:0}
+.hero.compact .s{font-size:14px}
+.lr .t1 .tag{margin-left:6px;vertical-align:1px}
+
+/* 앱 쪽 보조: 밀어서 빼기 줄, 콜아웃 안 줄 묶음 */
+.callout .row-in{display:contents}
+.swp{position:relative;overflow:hidden;touch-action:pan-y}
+.swp+.swp{border-top:1px solid var(--line)}
+.swp .lsr{position:relative;background:#fff;transition:transform .2s}
+.swp.open .lsr{transform:translateX(-72px)}
+.swp .rm{position:absolute;right:0;top:0;bottom:0;width:72px;border:0;background:#d6453d;color:#fff;font:700 14px inherit;font-family:inherit;cursor:pointer}
