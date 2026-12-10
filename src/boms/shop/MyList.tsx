@@ -53,7 +53,7 @@ export default function List() {
                     샀음
                   </button>
                   {splitOn && (
-                    <button type="button" className="act" onClick={() => navigate('/split')}>
+                    <button type="button" className="act" onClick={() => navigate(`/split/ex?add=${encodeURIComponent(x.name)}`)}>
                       산 값 적기
                     </button>
                   )}

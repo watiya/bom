@@ -14,8 +14,11 @@ const metaOf = (p: Preset) => p.pickMeta
 
 export function Add() {
   const items = useItems()
-  const pre = new URLSearchParams(window.location.search).get('pick')
-  const [tab, setTab] = useState<'pick' | 'custom'>('pick')
+  const q = new URLSearchParams(window.location.search)
+  // 봄 사이 입구: 아끼기는 state {from:'save', pick}, 고장은 ?from=fix&title=
+  const pre = q.get('pick') ?? (window.history.state as { pick?: string } | null)?.pick ?? null
+  const fixTitle = q.get('from') === 'fix' ? (q.get('title') ?? '') : ''
+  const [tab, setTab] = useState<'pick' | 'custom'>(fixTitle ? 'custom' : 'pick')
   const [sel, setSel] = useState<string[]>(() => (pre && presetOf(pre) ? [pre] : []))
   const [heat, setHeat] = useState(true)
   const [startToday, setStartToday] = useState(true)
@@ -91,7 +94,7 @@ export function Add() {
           </div>
         </>
       ) : (
-        <Custom />
+        <Custom initName={fixTitle} />
       )}
     </BomFrame>
   )
@@ -99,10 +102,10 @@ export function Add() {
 
 const units: (Unit | 'none')[] = ['none', 'week', 'month', 'year']
 
-function Custom() {
+function Custom({ initName = '' }: { initName?: string }) {
   const today = todayStr()
-  const [name, setName] = useState('')
-  const [unit, setUnit] = useState<Unit | 'none'>('month')
+  const [name, setName] = useState(initName)
+  const [unit, setUnit] = useState<Unit | 'none'>(initName ? 'none' : 'month')
   const [num, setNum] = useState('')
   const [date, setDate] = useState(today)
   const [lead, setLead] = useState<Lead>(0)
