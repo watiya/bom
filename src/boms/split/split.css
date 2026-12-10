@@ -53,12 +53,12 @@ body[data-service=split] .nrow .inp.rt{flex:none}
 body[data-service=split] .mchip{display:inline-flex;align-items:center;gap:8px}
 body[data-service=split] .mchip button{background:none;border:0;font:inherit;padding:0 2px;color:inherit;cursor:pointer}
 body[data-service=split] .txt{white-space:pre-wrap;word-break:break-all}
-body[data-service=split] .lnk{max-height:66px;overflow:hidden}
+body[data-service=split] .lnk{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;word-break:normal}
 body[data-service=split] .sheet{max-height:92vh;overflow-y:auto}
 body[data-service=split] .pick{position:relative}
 body[data-service=split] .pick select,body[data-service=split] .pick input{position:absolute;inset:0;width:100%;max-width:none;opacity:0;cursor:pointer}
-body[data-service=split] .nm{flex:1;min-width:0;height:44px;font:inherit;font-size:16px;border:0;background:none;outline:0;color:var(--ink)}
-body[data-service=split] .memo{width:100%;border:0;background:none;outline:0;font:inherit;font-size:13px;color:var(--mute);padding:0;margin-top:1px}
+body[data-service=split] .nm{flex:none;min-width:0;height:26px;padding:0;font:inherit;font-size:16px;border:0;background:none;outline:0;color:var(--ink)}
+body[data-service=split] .memo{width:100%;height:22px;border:0;background:none;outline:0;font:inherit;font-size:13px;color:var(--mute);padding:0;margin-top:1px}
 body[data-service=split] .lr input.nm{max-width:none;text-align:left;font-size:16px;font-weight:600;color:var(--ink)}
 body[data-service=split] .lr input.memo{max-width:none;text-align:left;font-size:13px;color:var(--mute)}
 body[data-service=split] .nrow input.inp.rt{width:84px;text-align:right}

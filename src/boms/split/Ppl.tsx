@@ -4,7 +4,7 @@ import { Act, Btn, Callout, Field, Icon, Src } from '../../ui'
 import { navigate } from '../../router'
 import { BomFrame } from '../shared'
 import { MAX_PEOPLE, MIN_PEOPLE, type DefaultMode, type House, type Person } from './calc'
-import { loadFixed, loadHouse, personId, saveHouse } from './store'
+import { loadFixed, personId, saveHouse } from './store'
 import { Who, useSplit } from './parts'
 import { todayStr } from '../../lib/services'
 
@@ -99,9 +99,11 @@ function First() {
           </div>
         </div>
       )}
-      <Btn kind="pri" block dis={!ok} onClick={start}>
-        시작
-      </Btn>
+      <div style={{ marginTop: 22 }}>
+        <Btn kind="pri" block dis={!ok} onClick={start}>
+          시작
+        </Btn>
+      </div>
       <button type="button" className="linkbtn" style={{ width: '100%', background: 'none', border: 0 }} onClick={skip}>
         건너뛰기
       </button>
@@ -113,14 +115,12 @@ function First() {
 function Edit({ house }: { house: House }) {
   const [draft, setDraft] = useState<House>(house)
   const act = draft.people.filter((p) => !p.hidden)
-  const used = (id: string) => loadHouseUsed(id)
   const valid = draft.people.every((p) => p.name.trim()) && (draft.mode === 'equal' || act.every((p) => (draft.ratio[p.id] ?? 1) >= 1))
   useEffect(() => {
     if (valid) saveHouse({ ...draft, people: draft.people.map((p) => ({ ...p, name: p.name.trim() })) })
   }, [draft, valid])
   const set = (id: string, patch: Partial<Person>) => setDraft((d) => ({ ...d, people: d.people.map((p) => (p.id === id ? { ...p, ...patch } : p)) }))
   const total = act.reduce((a, p) => a + (draft.ratio[p.id] ?? 1), 0)
-  void used
   return (
     <>
       <div className="tl" style={{ marginTop: 6 }}>
@@ -129,7 +129,7 @@ function Edit({ house }: { house: House }) {
             <Who name={p.name} me={i === 0} />
             <div className="tx">
               <div className="t1">
-                <input className="nm" aria-label="이름" value={p.name} maxLength={10} onChange={(e) => set(p.id, { name: e.target.value })} style={{ width: i === 0 ? 'auto' : '100%', maxWidth: 'none' }} />
+                <input className="nm" aria-label="이름" value={p.name} maxLength={10} onChange={(e) => set(p.id, { name: e.target.value })} style={{ width: i === 0 ? `${Math.max(1, [...p.name].length) * 1.1 + 0.3}em` : '100%' }} />
                 {i === 0 && <span className="tag pt" style={{ marginLeft: 6 }}>나</span>}
               </div>
               <input className="memo" aria-label={`${p.name} 계좌 메모`} placeholder="받을 계좌 메모, 선택" value={p.memo ?? ''} onChange={(e) => set(p.id, { memo: e.target.value })} />
@@ -185,8 +185,6 @@ function Edit({ house }: { house: House }) {
     </>
   )
 }
-
-const loadHouseUsed = (id: string) => loadHouse()?.people.some((p) => p.id === id) ?? false
 
 export default function Ppl() {
   const { house } = useSplit()
