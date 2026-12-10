@@ -13,12 +13,15 @@ type Key = 'address' | 'moveDate' | 'expiry' | 'landlord' | 'mgmt'
 
 /** 줄 목록 한 줄: 이름 + 오른쪽 입력 + 꺾쇠 (시안 .lr). 비면 「넣기」 */
 function Line({ label, type = 'text', value, onChange }: { label: string; type?: string; value: string; onChange: (v: string) => void }) {
+  // 비어 있는 날짜 칸은 글 칸으로 두었다가 눌렀을 때 날짜 고르기로 바꾼다 (mm/dd/yyyy 가 보이지 않게)
+  const [focus, setFocus] = useState(false)
+  const shown = type === 'date' && !value && !focus ? 'text' : type
   return (
     <label className="lr">
       <div className="tx">
         <div className="t1">{label}</div>
       </div>
-      <input type={type} value={value} placeholder="넣기" aria-label={label} onChange={(e) => onChange(e.target.value)} />
+      <input type={shown} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} value={value} placeholder="넣기" aria-label={label} onChange={(e) => onChange(e.target.value)} />
       <span className="go">›</span>
     </label>
   )

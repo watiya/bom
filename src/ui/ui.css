@@ -175,7 +175,7 @@ h2{font-size:18px;font-weight:700;line-height:24px}
 
 /* 20. 순서 줄 + 경계선 (봄 편집) */
 .er{display:flex;align-items:center;gap:8px;padding:6px 12px;min-height:58px;background:#fff;border-radius:16px;box-shadow:var(--sh-card)}
-.er+.er{margin-top:8px}
+.er+.er,.er-w+.er-w{margin-top:8px}
 .er.off{min-height:52px}
 .er .grip{width:14px;height:22px;flex:none;background:radial-gradient(circle,#a9a9a9 1.6px,transparent 1.8px) 0 0/7px 7px;opacity:.9}
 .er .no{width:12px;font-size:13px;color:var(--mute);text-align:center;font-variant-numeric:tabular-nums;flex:none}
@@ -265,3 +265,5 @@ button.btn:disabled{cursor:default}
 .er .grip{touch-action:none;cursor:grab}
 .er .ud button{width:30px;height:24px;display:flex;align-items:center;justify-content:center;color:var(--sub);cursor:pointer}
 .er .ud button:disabled{opacity:.28;cursor:default}
+
+.hd.sub .hb{text-decoration:underline;text-underline-offset:2px}

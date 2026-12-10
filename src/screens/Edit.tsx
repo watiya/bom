@@ -50,7 +50,7 @@ export function Edit() {
           <h2>켠 봄 {on.length}</h2>
         </div>
         {on.map((id, i) => (
-          <div key={id}>
+          <div key={id} className="er-w">
             {i === TAB_COUNT && !lock && <div className="divider">여기까지 아래 탭</div>}
             <div className={`er${lock ? ' lockrow' : ''}`}>
               <span className="grip" aria-label="끌기" onPointerDown={(e) => (drag.current = { id, y: e.clientY })} />
