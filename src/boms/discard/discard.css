@@ -39,3 +39,5 @@
 .swp .lsr{position:relative;background:#fff;transition:transform .2s}
 .swp.open .lsr{transform:translateX(-72px)}
 .swp .rm{position:absolute;right:0;top:0;bottom:0;width:72px;border:0;background:#d6453d;color:#fff;font:700 14px inherit;font-family:inherit;cursor:pointer}
+.swp .rm{visibility:hidden}
+.swp.open .rm{visibility:visible}

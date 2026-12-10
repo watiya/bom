@@ -146,7 +146,7 @@ function Find() {
                   action={
                     <div style={{ marginTop: 14 }}>
                       <Btn kind="pri" block to="/discard/table">우리 구 대형폐기물 표 전체 보기</Btn>
-                      <a className="btn block alt" href={WASTE_URL} target="_blank" rel="noopener noreferrer">누리집에서 찾기</a>
+                      <a className="btn block" style={{ marginTop: 8, boxShadow: 'inset 0 0 0 1.5px var(--line2)' }} href={WASTE_URL} target="_blank" rel="noopener noreferrer">누리집에서 찾기</a>
                     </div>
                   }
                 />
@@ -328,9 +328,11 @@ function ItemCard({ params }: { params: Record<string, string> }) {
             ))}
             {big && ls === 'ok' && table && <Src>기준일 {table.asOf} · 관리기관 {table.org} · 공공데이터 표준데이터</Src>}
             {!added && (
-              <Btn kind="pri" block onClick={add}>
-                <span className="cta-t">버릴 목록에 담기</span>
-              </Btn>
+              <div style={{ marginTop: 14 }}>
+                <Btn kind="pri" block onClick={add}>
+                  <span className="cta-t">버릴 목록에 담기</span>
+                </Btn>
+              </div>
             )}
             {noteSrc && <Src>{noteSrc}</Src>}
             <Src>{item.source}</Src>
