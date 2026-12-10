@@ -1,0 +1,30 @@
+/* 봄 토큰: 색 · 반경 · 그림자 · 봄별 강조색(body[data-service]). 시안 _kit/kit.css 에서 옮김 */
+:root{
+  --bg:#f7f7f7;--ink:#171717;--sub:#5c5c5c;--mute:#6b6b6b;--line:#ebebeb;--line2:#d1d1d1;--n100:#f2f2f2;
+  --r8:8px;--r12:12px;--r16:16px;--r20:20px;--r24:24px;--full:999px;
+  --sh-line:0 1px 2px #0a0d1408;
+  --sh-card:0 1px 2px #0a0d1408,0 4px 6px rgba(10,13,20,.03),0 12px 16px rgba(10,13,20,.06);
+  --sh-tab:0 2px 4px rgba(10,13,20,.06),0 4px 6px rgba(10,13,20,.10);
+  --sh-float:0 2px 2px rgba(10,13,20,.05),0 8px 20px rgba(10,13,20,.12);
+
+  /* 봄 일곱 : 채움(c) · 글자(ink, 흰/soft 바탕 대비 4.5 이상) · 옅은 면(soft) · 채움 위 글자(on) */
+  --c-mv:#4a6fd0;--ink-mv:#2f4fa8;--soft-mv:#f1f4fc;--on-mv:#fff;
+  --c-fx:#0fa874;--ink-fx:#047857;--soft-fx:#e7f6f0;--on-fx:#fff;
+  --c-sp:#7d52f4;--ink-sp:#5b2cc9;--soft-sp:#f2edfd;--on-sp:#fff;
+  --c-cr:#e8b323;--ink-cr:#7a5a0c;--soft-cr:#fdf6e3;--on-cr:#171717;
+  --c-ds:#f0782a;--ink-ds:#a24c15;--soft-ds:#fef1e8;--on-ds:#171717;
+  --c-sv:#2fa8e0;--ink-sv:#1d6a92;--soft-sv:#e8f5fc;--on-sv:#171717;
+  --c-sl:#ec5f9e;--ink-sl:#ab4073;--soft-sl:#fdeef4;--on-sl:#fff;
+
+  /* 메인(봄 밖) 기본 = 잉크 */
+  --point:var(--ink);--point-ink:var(--ink);--point-soft:var(--n100);--point-on:#fff;
+}
+body[data-service=move]{--point:var(--c-mv);--point-ink:var(--ink-mv);--point-soft:var(--soft-mv);--point-on:var(--on-mv)}
+body[data-service=fix]{--point:var(--c-fx);--point-ink:var(--ink-fx);--point-soft:var(--soft-fx);--point-on:var(--on-fx)}
+body[data-service=shop]{--point:var(--c-sp);--point-ink:var(--ink-sp);--point-soft:var(--soft-sp);--point-on:var(--on-sp)}
+body[data-service=care]{--point:var(--c-cr);--point-ink:var(--ink-cr);--point-soft:var(--soft-cr);--point-on:var(--on-cr)}
+body[data-service=discard]{--point:var(--c-ds);--point-ink:var(--ink-ds);--point-soft:var(--soft-ds);--point-on:var(--on-ds)}
+body[data-service=save]{--point:var(--c-sv);--point-ink:var(--ink-sv);--point-soft:var(--soft-sv);--point-on:var(--on-sv)}
+body[data-service=split]{--point:var(--c-sl);--point-ink:var(--ink-sl);--point-soft:var(--soft-sl);--point-on:var(--on-sl)}
+
+
