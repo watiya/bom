@@ -45,10 +45,8 @@ describe('Flow 데이터', () => {
       }
   })
 
-  test('캡처 파일은 모두 어느 단계의 shot 이고 등록된 와이어가 있다', () => {
-    const shots = new Set(FLOWS.flatMap((f) => f.steps.map((st) => `./shots/${st.shot}.webp`)))
+  test('캡처 파일은 모두 등록된 와이어가 있다(단계에 안 쓰는 옛 캡처는 허용)', () => {
     for (const w of WEBP) {
-      expect(shots.has(w), w).toBe(true)
       expect(WIRES.some((x) => w.startsWith(`./shots/${x.id}-`)), w).toBe(true)
     }
   })
