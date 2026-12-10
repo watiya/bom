@@ -1,3 +1,5 @@
+import './design/tokens.css'
+import './design/base.css'
 import { Home } from './Home'
 import { IaBoard } from './design/IaBoard'
 import { FlowBoard } from './design/FlowBoard'
