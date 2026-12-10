@@ -15,8 +15,8 @@ export interface LinkData {
   n: string[]
   /** 송금 줄: [보내는 사람 번호, 받는 사람 번호, 원] */
   tr: [number, number, number][]
-  /** 사람별 [낸 돈, 몫] */
-  pp: [number, number][]
+  /** 사람별 [낸 돈, 몫, 지난달에서 넘어온 돈] */
+  pp: [number, number, number?][]
   /** 쓴 돈: [날짜, 무엇, 분류 번호, 원, 낸 사람 번호, 고정비면 1]. 길면 빠진다 */
   sp?: [string, string, number, number, number, 0 | 1][]
 }

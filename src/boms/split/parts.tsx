@@ -1,0 +1,212 @@
+// 나누기 화면이 같이 쓰는 조각: 머리줄 오른쪽(달 · 적기) · 구분 칩 · 송금 줄 · 사람별 · 합계 · 한 달 모아 보기
+import { useEffect, type ReactNode } from 'react'
+import { navigate } from '../../router'
+import { Icon, Pills } from '../../ui'
+import { todayStr } from '../../lib/services'
+import { useStoreVersion } from '../../lib/store'
+import { addMonth, fmt, monthOf, signed, won, type House, type Line, type PersonRow, type Totals, type Transfer } from './calc'
+import { getViewMonth, loadFixed, loadHouse, loadMonths, loadSpends, monthView, setViewMonth, type MonthView } from './store'
+import './split.css'
+
+export const monthLabel = (m: string) => `${Number(m.slice(5, 7))}월`
+export const dateLabel = (d: string) => `${Number(d.slice(5, 7))}월 ${Number(d.slice(8, 10))}일`
+
+/** 저장값 한 번 읽기. 저장이 바뀌면 다시 읽는다 */
+export function useSplit() {
+  useStoreVersion()
+  const house = loadHouse()
+  const month = getViewMonth()
+  const spends = loadSpends()
+  const fixed = loadFixed()
+  const months = loadMonths()
+  const view: MonthView = monthView(month, spends, months)
+  const nameOf = (id: string) => house?.people.find((p) => p.id === id)?.name ?? '?'
+  return { house, month, spends, fixed, months, view, nameOf, thisMonth: monthOf(todayStr()) }
+}
+
+/** 이름 첫 글자 동그라미 */
+export const Who = ({ name, me }: { name: string; me?: boolean }) => <span className={`who${me ? ' me' : ''}`}>{[...name][0] ?? '?'}</span>
+
+export const Sec = ({ title, sm }: { title: string; sm?: string }) => (
+  <div className="sec">
+    <h2>{title}</h2>
+    {sm && <span className="sm">{sm}</span>}
+  </div>
+)
+
+export function MonthBar({ month, onAdd }: { month: string; onAdd?: () => void }) {
+  return (
+    <>
+      <span className="pill sm mchip">
+        <button type="button" aria-label="이전 달" onClick={() => setViewMonth(addMonth(month, -1))}>
+          ‹
+        </button>
+        {monthLabel(month)}
+        <button type="button" aria-label="다음 달" onClick={() => setViewMonth(addMonth(month, 1))}>
+          ›
+        </button>
+      </span>
+      {onAdd && (
+        <button type="button" className="btn sm pri round" aria-label="쓴 돈 적기" onClick={onAdd}>
+          <Icon name="plus" />
+        </button>
+      )}
+    </>
+  )
+}
+
+const SEG = ['정산', '쓴 돈', '고정비']
+const SEG_PATH: Record<string, string> = { 정산: '/split', '쓴 돈': '/split/ex', 고정비: '/split/fix' }
+export const Seg = ({ on }: { on: string }) => <Pills items={SEG} on={on} onPick={(t) => navigate(SEG_PATH[t])} />
+
+/** 송금 줄 한 줄. sent 면 「✓ 보냄」, 아니면 「보냄」 윤곽 알약(닫힌 달은 알약 없음) */
+export function LineRow({ line, nameOf, meId, tag, plain, onOpen }: { line: Transfer & { sent?: boolean }; nameOf: (id: string) => string; meId?: string; tag?: string; plain?: boolean; onOpen?: () => void }) {
+  return (
+    <div className="tr ln" role={onOpen ? 'button' : undefined} onClick={onOpen} style={onOpen ? { cursor: 'pointer' } : undefined}>
+      <Who name={nameOf(line.from)} me={line.from === meId} />
+      <span className="ar">→</span>
+      <Who name={nameOf(line.to)} me={line.to === meId} />
+      <div className="tx">
+        <div className="t1 amt">{fmt(line.amount)}원</div>
+        {tag && <div className="t2">{tag}</div>}
+      </div>
+      {plain ? null : line.sent ? (
+        <span className="done">
+          <Icon name="check" />
+          보냄
+        </span>
+      ) : (
+        <span className="act">보냄</span>
+      )}
+    </div>
+  )
+}
+
+export const LineList = ({ children }: { children: ReactNode }) => <div className="tl">{children}</div>
+
+export function PeopleList({ rows, nameOf, meId, to, plainDiff }: { rows: PersonRow[]; nameOf: (id: string) => string; meId?: string; to?: (id: string) => string; plainDiff?: boolean }) {
+  return (
+    <div className="tl">
+      {rows.map((r) => (
+        <div key={r.id} className="tr" role={to ? 'link' : undefined} style={to ? { cursor: 'pointer' } : undefined} onClick={to ? () => navigate(to(r.id)) : undefined}>
+          <Who name={nameOf(r.id)} me={r.id === meId} />
+          <div className="tx">
+            <div className="t1">
+              {nameOf(r.id)}
+              {r.id === meId && <span className="tag pt">나</span>}
+            </div>
+            <div className="t2">
+              낸 돈 {fmt(r.paid)} · 몫 {fmt(r.share)}
+              {r.carry !== 0 && !plainDiff ? ` · 이월 ${signed(r.carry)}` : ''}
+            </div>
+          </div>
+          <div className={`df${r.diff > 0 ? ' pos' : ''}`}>
+            <b>{signed(r.diff)}</b>
+            <small>{r.diff > 0 ? '받을 돈' : r.diff < 0 ? '보낼 돈' : '정산 끝'}</small>
+          </div>
+          {to && <span className="go">›</span>}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export function TotalsCard({ t }: { t: Totals }) {
+  return (
+    <div className="tl">
+      <div className="lr">
+        <div className="tx">
+          <div className="t1" style={{ fontWeight: 500 }}>
+            고정비
+          </div>
+        </div>
+        <span className="v">{won(t.fixed)}</span>
+      </div>
+      <div className="lr">
+        <div className="tx">
+          <div className="t1" style={{ fontWeight: 500 }}>
+            쓴 돈
+          </div>
+        </div>
+        <span className="v">{won(t.spent)}</span>
+      </div>
+      <div className="lr">
+        <div className="tx">
+          <div className="t1">전체</div>
+        </div>
+        <span className="v" style={{ color: 'var(--ink)', fontWeight: 700, fontSize: 16 }}>
+          {won(t.all)}
+        </span>
+      </div>
+    </div>
+  )
+}
+
+export const AddButton = ({ onClick, children = '적기' }: { onClick: () => void; children?: ReactNode }) => (
+  <button type="button" className="btn pri block" style={{ marginTop: 16 }} onClick={onClick}>
+    {children}
+  </button>
+)
+
+export const ClosedTags = () => (
+  <div style={{ margin: '2px 0 10px', display: 'flex', gap: 6 }}>
+    <span className="tag pt">마감</span>
+    <span className="tag">고치기 · 지우기 막힘</span>
+  </div>
+)
+
+/** 사람 · 나누는 법 입구 줄 */
+export function PplRow({ house }: { house: House }) {
+  const n = house.people.filter((p) => !p.hidden).length
+  return (
+    <div className="tl" style={{ marginTop: 14 }}>
+      <a
+        className="lr"
+        href="/split/ppl"
+        onClick={(e) => {
+          e.preventDefault()
+          navigate('/split/ppl')
+        }}
+      >
+        <div className="tx">
+          <div className="t1">사람 · 나누는 법</div>
+          <div className="t2">
+            {n}명 · {house.mode === 'ratio' ? '비율' : '똑같이'}
+          </div>
+        </div>
+        <span className="go">›</span>
+      </a>
+    </div>
+  )
+}
+
+/** 처음(같이 사는 사람이 없음)이면 사람 정하기로 보낸다 */
+export function useNeedHouse(house: House | null): boolean {
+  useEffect(() => {
+    if (!house) navigate('/split/ppl', true)
+  }, [house])
+  return !house
+}
+
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {
+    try {
+      const ta = document.createElement('textarea')
+      ta.value = text
+      ta.style.position = 'fixed'
+      ta.style.opacity = '0'
+      document.body.appendChild(ta)
+      ta.select()
+      const ok = document.execCommand('copy')
+      ta.remove()
+      return ok
+    } catch {
+      return false
+    }
+  }
+}
+
+export const lineKey = (l: Line | Transfer, i: number) => `${l.from}>${l.to}>${l.amount}>${i}`

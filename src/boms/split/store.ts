@@ -190,8 +190,9 @@ export function removeSpend(id: string) {
 }
 
 /** 고정비를 그 달 쓴 돈으로 넣는다 */
-export function insertFixed(f: Fixed, month: string, amount: number, house: House) {
-  const sp = spendFromFixed(f, month, amount, house, newId(), todayStr())
+export function insertFixed(f: Fixed, month: string, amount: number, house: House, over?: { date?: string; payer?: string }) {
+  const sp = spendFromFixed({ ...f, payer: over?.payer ?? f.payer }, month, amount, house, newId(), todayStr())
+  if (over?.date) sp.date = over.date
   saveSpends([...loadSpends(), sp])
   const ms = loadMonths()
   const rec = ms[month] ?? emptyMonth()
