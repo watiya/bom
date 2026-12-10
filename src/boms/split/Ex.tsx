@@ -62,8 +62,8 @@ export default function Ex() {
   const none = useNeedHouse(house)
   useEffect(() => {
     // 한 번 쓴 주소 꼬리표는 걷어 새로고침해도 시트가 다시 열리지 않게 한다
-    if (incoming) window.history.replaceState({}, '', '/split/ex')
-  }, [incoming])
+    if (incoming && house) window.history.replaceState({}, '', '/split/ex')
+  }, [incoming, house])
   if (none || !house) return null
   const label = month === thisMonth ? '이번 달' : monthLabel(month)
   const list = who ? view.spends.filter((s) => s.payer === who) : view.spends

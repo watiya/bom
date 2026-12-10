@@ -27,6 +27,8 @@ export function usePath(): string {
     const on = () => setPath(window.location.pathname)
     window.addEventListener('popstate', on)
     window.addEventListener(NAV, on)
+    // 자식 화면의 effect 가 먼저 이동을 끝냈을 수 있어(처음 진입 리다이렉트), 붙은 직후 한 번 맞춘다
+    on()
     return () => {
       window.removeEventListener('popstate', on)
       window.removeEventListener(NAV, on)
