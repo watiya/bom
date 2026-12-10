@@ -3,19 +3,12 @@ import { useRef, useState } from 'react'
 import { Link } from '../router'
 import { Btn, Callout, Dialog, Dot, Icon, Screen, Sheet, SubHeader, Tab } from '../ui'
 import { ALL_IDS, SERVICES, tabIds } from '../lib/services'
+import { dropAllPhotos } from '../lib/photos'
 import { resetCache, useServices } from '../lib/store'
 import { applyBackup, backupFileName, clearBom, countByBom, makeBackup, parseBackup, serializeBackup, type BackupFile } from '../lib/backup'
 
 const INFO: Record<string, string> = { move: '실거래', shop: '가격', fix: '시세', care: '주기 출처', discard: '자료 기준일', save: '요금표 시행일', split: '계산 방법' }
 const INFO_ORDER = ['move', 'shop', 'fix', 'care', 'discard', 'save', 'split'] as const
-
-async function dropPhotos() {
-  // 사진(IndexedDB `bom`)도 함께 비운다. 없으면 건너뜀
-  await new Promise<void>((done) => {
-    const r = indexedDB.deleteDatabase('bom')
-    r.onsuccess = r.onerror = r.onblocked = () => done()
-  })
-}
 
 function download(b: BackupFile) {
   const url = URL.createObjectURL(new Blob([serializeBackup(b)], { type: 'application/json' }))
@@ -50,7 +43,7 @@ export function Settings() {
   }
   const wipe = async () => {
     clearBom(localStorage)
-    await dropPhotos()
+    await dropAllPhotos()
     resetCache()
     window.location.assign('/')
   }

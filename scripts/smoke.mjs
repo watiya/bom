@@ -106,6 +106,16 @@ try {
   ok((await page.getByText('전체 보기').count()) === 6, `봄 하나를 끄면 블록이 6칸이어야 함: ${await page.getByText('전체 보기').count()}`)
   ok(!(await page.locator('.tr').filter({ hasText: '이사 · ' }).count()), '꺼진 이사 줄이 오늘 줄에 남음')
 
+  // 사진 DB: 세 DB 에 한 장씩 넣고 기록 지우기용 도우미로 지우면 모두 사라진다
+  await open('/')
+  const left = await page.evaluate(async () => {
+    const m = await import('/src/lib/photos.ts')
+    for (const db of m.PHOTO_DBS) await m.photoStore(db).put('k', new Blob(['x']))
+    await m.dropAllPhotos()
+    return (await indexedDB.databases()).map((d) => d.name).filter((n) => m.PHOTO_DBS.includes(n))
+  })
+  ok(left.length === 0, `기록 지우기 뒤에도 사진 DB 가 남음: ${left}`)
+
   // 최종 화면 캡처
   await reset(true)
   const SHOTS = { 'final-move': '/move', 'final-fix': '/fix', 'final-shop': '/shop', 'final-care': '/care', 'final-discard': '/discard', 'final-save': '/save', 'final-split': '/split' }
