@@ -1,5 +1,6 @@
 // 이사 할 일. 단독 앱 이사해봄 lib/tasks.ts 의 항목과 문구를 옮기고, 기한은 우리 집 이사일을 기준으로 셈한다.
 // 법 · 기한은 바뀌니 「기관에서 확인」을 화면에 함께 둔다 (확인한 날 CHECKED)
+import type { Contract } from '../../lib/home'
 import { daysBetween } from '../../lib/services'
 
 export const CHECKED = '2026-12-02'
@@ -24,6 +25,8 @@ export interface Task {
   /** 이사일에서 며칠 뒤(음수는 앞) */
   offset: number
   links?: Link[]
+  /** 보증금이 있는 계약에만 필요한 일. 계약 유형이 자가면 뺌 */
+  lease?: true
 }
 
 const L = {
@@ -39,7 +42,7 @@ export const TASKS: Task[] = [
   { id: 'room', group: 'day', title: '집 상태 사진', why: '흠집 · 곰팡이 · 고장 난 곳을 짐 들이기 전에 사진으로. 나갈 때 원래 상태의 증거', offset: 0 },
   { id: 'gas', group: 'day', title: '도시가스 연결 신청', why: '지역 도시가스 회사에 전입 신청. 기사 방문 날짜 잡기', offset: 0 },
   { id: 'junip', group: 'post', title: '전입신고', why: '이사한 날부터 14일 안. 늦으면 과태료', offset: 14, links: [L.gov24] },
-  { id: 'fixed', group: 'post', title: '확정일자', why: '보증금을 먼저 돌려받을 권리의 요건. 전입신고와 같은 날 받기 권장', offset: 0, links: [L.iros, L.gov24] },
+  { id: 'fixed', group: 'post', title: '확정일자', why: '보증금을 먼저 돌려받을 권리의 요건. 전입신고와 같은 날 받기 권장', offset: 0, links: [L.iros, L.gov24], lease: true },
   { id: 'addr', group: 'post', title: '주소 바꾸기', why: '은행 · 카드 · 보험 · 택배 앱 · 통신사 · 인터넷 주소', offset: 14 },
 ]
 
@@ -50,12 +53,15 @@ export const addDays = (d: string, n: number): string => {
 }
 
 /** 「12.8」 꼴 */
-export const shortDate = (d: string) => `${+d.slice(5, 7)}.${+d.slice(8, 10)}`
+export const shortDate = (d: string) => `${+d.slice(5, 7)}월 ${+d.slice(8, 10)}일`
 
 /** D-7 · D-day · D+3 */
 export function dday(left: number): string {
   return left === 0 ? 'D-day' : left > 0 ? `D-${left}` : `D+${-left}`
 }
+
+/** 이사 주간 큰 제목: 이사일이 지나면 D+n 대신 지난 날로 */
+export const weekTitle = (left: number) => (left > 0 ? `이사일까지 ${dday(left)}` : left === 0 ? '오늘 이사' : `이사한 지 ${-left}일`)
 
 export interface Item {
   task: Task
@@ -67,13 +73,14 @@ export interface Item {
 /** 처리한 일 기록: 할 일 id → 처리한 날 */
 export type DoneMap = Record<string, string>
 
-export function itemsFor(moveDate: string, done: DoneMap): Item[] {
+export function itemsFor(moveDate: string, done: DoneMap, contract: Contract | null = null): Item[] {
   if (!moveDate) return []
-  return TASKS.map((task) => ({ task, due: addDays(moveDate, task.offset), done: done[task.id] ?? null }))
+  return TASKS.filter((t) => !(t.lease && contract === 'own')).map((task) => ({ task, due: addDays(moveDate, task.offset), done: done[task.id] ?? null }))
 }
 
 export const byGroup = (items: Item[], g: TaskGroup) => items.filter((i) => i.task.group === g)
 export const remaining = (items: Item[]) => items.filter((i) => !i.done)
+export const byDue = (items: Item[]) => [...items].sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0))
 
 /** 오늘 줄에 올릴 일: 안 한 일 중 기한이 오늘부터 7일 안이거나 이미 지난 것. due = 남은 날(음수 = 지남) */
 export function nearItems(items: Item[], today: string, within = 7): { item: Item; due: number }[] {

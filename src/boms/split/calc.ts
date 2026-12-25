@@ -182,6 +182,28 @@ export function sharesFor(amount: number, payer: string, mode: SpendMode, h: Hou
   return out
 }
 
+const participants = (s: Pick<Spend, 'shares' | 'mode'>): string[] => [...Object.keys(s.shares), ...(s.mode.kind === 'exclude' ? s.mode.ids : [])]
+const only = (h: House, keep: (p: Person) => boolean): House => ({ ...h, people: h.people.map(({ hidden: _h, ...p }) => (void _h, keep(p) ? p : { ...p, hidden: true })) })
+
+/** 이미 적은 돈을 고칠 때 고를 수 있는 사람: 지금 사람 + 그때 나눈 사람 · 낸 사람(나중에 숨겼어도) */
+export function editHouse(h: House, prev: Spend): House {
+  const was = new Set([...participants(prev), prev.payer])
+  const act = new Set(activePeople(h).map((p) => p.id))
+  return only(h, (p) => act.has(p.id) || was.has(p.id))
+}
+
+/**
+ * 이미 적은 돈을 고칠 때의 몫. 돈에 관한 값이 그대로면 저장해 둔 몫을 그대로 쓴다.
+ * 나누는 법이 그대로면 그때 나눈 사람끼리 다시 나눈다(나중에 숨긴 사람 몫이 사라지거나 나중에 온 사람이 끼어들지 않게).
+ */
+export function resplit(next: Pick<Spend, 'amount' | 'payer' | 'mode'>, prev: Spend, h: House): Record<string, number> {
+  const sameMode = JSON.stringify(next.mode) === JSON.stringify(prev.mode)
+  if (sameMode && next.amount === prev.amount && next.payer === prev.payer) return { ...prev.shares }
+  const kept = next.mode.kind === prev.mode.kind && prev.mode.kind !== 'one' && prev.mode.kind !== 'direct'
+  const was = new Set(participants(prev))
+  return sharesFor(next.amount, next.payer, next.mode, kept ? only(h, (p) => was.has(p.id)) : editHouse(h, prev))
+}
+
 /** 쓴 돈 한 건을 저장해도 되나: 금액이 양의 정수, 낸 사람이 있고, 직접 금액이면 합이 맞음 */
 export function spendProblem(amount: number, payer: string, mode: SpendMode): string | null {
   if (!Number.isInteger(amount) || amount <= 0) return '금액 필요'
@@ -222,6 +244,12 @@ export function personRows(ids: string[], spends: Spend[], carry?: Record<string
     const c = carry?.[id] ?? 0
     return { id, paid, share, carry: c, diff: paid - share + c }
   })
+}
+
+/** 그 달 표에 나올 사람: 지금 사람 + 숨겼어도 그 달 기록(낸 돈 · 몫 · 이월 · 보냄)이 있는 사람 */
+export function peopleInMonth(h: House, spends: Spend[], rec: Pick<MonthRec, 'carry' | 'sent'>): string[] {
+  const has = (id: string) => spends.some((s) => s.payer === id || (s.shares[id] ?? 0) !== 0) || (rec.carry?.[id] ?? 0) !== 0 || rec.sent.some((t) => t.from === id || t.to === id)
+  return h.people.filter((p) => !p.hidden || has(p.id)).map((p) => p.id)
 }
 
 // ---------- 송금 줄 ----------
@@ -314,6 +342,8 @@ export function collectTransfers(bal: Balances, collector?: string): Transfer[] 
 }
 
 export type PlanMode = 'min' | 'collect'
+/** 두 방식의 송금 줄이 같은가(두 명이면 늘 같다). 같으면 고를 것이 없다 */
+export const samePlans = (bal: Balances): boolean => JSON.stringify(minTransfers(bal)) === JSON.stringify(collectTransfers(bal))
 export const planOf = (bal: Balances, mode: PlanMode): Transfer[] => (mode === 'collect' ? collectTransfers(bal) : minTransfers(bal))
 
 /** 보냄 표시를 반영한 남은 잔액 */
@@ -395,6 +425,18 @@ export function fixedActive(f: Fixed, m: string): boolean {
 export function fixedState(f: Fixed, rec: MonthRec | undefined): FixedState {
   if (rec?.inserted.includes(f.id)) return 'done'
   return f.amountMode === 'var' ? 'need' : 'todo'
+}
+
+/** 고정비를 그대로 넣으면 안 되는 까닭. 숨긴 사람이 끼었거나 직접 금액 합이 어긋나면 먼저 고쳐야 한다 */
+export function fixedProblem(f: Fixed, h: House): string | null {
+  const act = new Set(activePeople(h).map((p) => p.id))
+  if (!act.has(f.payer)) return '낸 사람 숨김'
+  if (f.mode.kind === 'one' && !act.has(f.mode.id)) return '몫 낼 사람 숨김'
+  if (f.mode.kind === 'direct') {
+    if (Object.entries(f.mode.amounts).some(([id, n]) => n !== 0 && !act.has(id))) return '몫 낼 사람 숨김'
+    if (f.amountMode === 'var' || directRest(f.amount, f.mode.amounts) !== 0) return '몫 합 안 맞음'
+  }
+  return null
 }
 
 /** 이번 달 아직 안 넣은 고정비 */

@@ -1,5 +1,5 @@
 // 아끼기 계산: 비교 · 눈에 띄는 항목 · 12달 막대 · 누진 구간 위치 · 캐시백 기간 비교. 요금은 계산하지 않는다 (BOM-IA 3-3, 옮김 아 2 · 4)
-import { KINDS, addMonths, billOf, monthNum, monthsEndingAt, yearNum, type Bill, type Kind, type Month, type Unit } from './model'
+import { KINDS, activeKinds, addMonths, billOf, monthNum, monthsEndingAt, yearNum, type Bill, type Kind, type Month, type Setup, type Unit } from './model'
 
 // ---- 비교 ----
 export interface Cmp {
@@ -28,6 +28,12 @@ export function kindCompare(bills: Bill[], kind: Kind, month: Month): KindCompar
   const cur = billOf(bills, kind, month)
   if (!cur) return null
   return { yoy: cmp(cur.amount, billOf(bills, kind, addMonths(month, -12))?.amount), prev: cmp(cur.amount, billOf(bills, kind, addMonths(month, -1))?.amount) }
+}
+
+/** 비교가 없는 까닭이 「기준이 0원」이면 어느 쪽인지. 기록 자체가 없는 것과 구분한다 */
+export function zeroBase(bills: Bill[], kind: Kind, month: Month): 'yoy' | 'prev' | null {
+  if (billOf(bills, kind, addMonths(month, -12))?.amount === 0) return 'yoy'
+  return billOf(bills, kind, addMonths(month, -1))?.amount === 0 ? 'prev' : null
 }
 
 // ---- 눈에 띄는 항목 ----
@@ -71,6 +77,12 @@ export interface MonthSummary {
 export function monthSummary(bills: Bill[], kinds: Kind[], month: Month): MonthSummary {
   const entered = kinds.filter((k) => billOf(bills, k, month))
   return { total: entered.reduce((s, k) => s + (billOf(bills, k, month)?.amount ?? 0), 0), count: entered.length, of: kinds.length, entered }
+}
+
+/** 그 달 기록은 있는데 항목 구성에서 빠져 합계에 안 들어가는 것 */
+export function hiddenBills(bills: Bill[], setup: Setup, month: Month): Bill[] {
+  const on = activeKinds(setup)
+  return KINDS.filter((k) => !on.includes(k)).flatMap((k) => billOf(bills, k, month) ?? [])
 }
 
 /** 지난달 합계와의 차이. 넣은 항목 모두 지난달 금액이 있어야 한다 */
@@ -122,21 +134,39 @@ export interface StackMonth {
   month: Month
   parts: Partial<Record<Kind, number>>
   total: number
+  /** 넣은 항목 수. 0 이면 빈 달(0원을 넣은 달과 다르다) */
+  count: number
 }
 
 export function stackSeries(bills: Bill[], kinds: Kind[], end: Month): StackMonth[] {
   return monthsEndingAt(end).map((month) => {
     const parts: Partial<Record<Kind, number>> = {}
     let total = 0
+    let count = 0
     for (const k of kinds) {
       const b = billOf(bills, k, month)
       if (b) {
         parts[k] = b.amount
         total += b.amount
+        count++
       }
     }
-    return { month, parts, total }
+    return { month, parts, total, count }
   })
+}
+
+/** 첫 기록 달부터만 남긴다. 기록이 적을 때 막대가 오른쪽 끝에 몰리지 않게. 기록이 없으면 빈 배열 */
+export function fromFirst<T extends { count: number }>(series: T[]): T[] {
+  const i = series.findIndex((s) => s.count > 0)
+  return i < 0 ? [] : series.slice(i)
+}
+
+/** 눈금: 0 위로 두 칸에서 네 칸, 1 · 2 · 2.5 · 5 단위. 마지막 눈금이 가장 큰 값 이상 */
+export function ticks(max: number): number[] {
+  if (max <= 0) return []
+  const unit = 10 ** Math.floor(Math.log10(max))
+  const step = Math.max(1, [0.25, 0.5, 1, 2, 2.5].map((x) => x * unit).find((x) => Math.ceil(max / x) <= 4) ?? unit * 5)
+  return Array.from({ length: Math.max(2, Math.ceil(max / step)) }, (_, i) => Math.round(step * (i + 1)))
 }
 
 export interface TrendSummary {
@@ -149,11 +179,11 @@ export interface TrendSummary {
 }
 
 export function trendSummary(series: StackMonth[]): TrendSummary {
-  const has = series.filter((s) => s.total > 0)
+  const has = series.filter((s) => s.count > 0)
   const sum = has.reduce((a, s) => a + s.total, 0)
   let maxMonth: Month | null = null
   let best = 0
-  for (const s of has) if (s.total >= best) ((best = s.total), (maxMonth = s.month))
+  for (const s of has) if (s.total > 0 && s.total >= best) ((best = s.total), (maxMonth = s.month))
   return { sum, avg: has.length ? Math.round(sum / has.length) : 0, maxMonth, months: has.length }
 }
 
@@ -178,9 +208,10 @@ export function yoyRows(bills: Bill[], kinds: Kind[], end: Month): YoyRow[] {
   return rows
 }
 
-/** 12~3월 달의 올해 합이 작년보다 적은가 (표 아래 캐시백 안내 한 줄의 조건) */
-export const seasonLess = (rows: YoyRow[]): boolean => {
-  const s = rows.filter((r) => [12, 1, 2, 3].includes(monthNum(r.month)))
+/** 가장 최근 12~3월 시즌의 합이 한 해 전보다 적은가 (표 아래 캐시백 안내 한 줄의 조건). 지난 시즌 달은 섞지 않는다 */
+export const seasonLess = (rows: YoyRow[], now: Month): boolean => {
+  const season = seasonMonths(now)
+  const s = rows.filter((r) => season.includes(r.month))
   return s.length > 0 && s.reduce((a, r) => a + r.cur, 0) < s.reduce((a, r) => a + r.prev, 0)
 }
 
@@ -229,7 +260,7 @@ export function tierPos(kwh: number, season: Season): TierPos {
   const [c1, c2] = TIER_CUTS[season]
   const stage = kwh <= c1 ? 1 : kwh <= c2 ? 2 : 3
   const cut = stage === 1 ? c1 : c2
-  return { stage, toNext: stage === 3 ? null : cut - kwh + 1, pin: Math.min(100, Math.max(0, (kwh / TIER_SPAN) * 100)) }
+  return { stage, toNext: stage === 3 ? null : Math.floor(cut - kwh) + 1, pin: Math.min(100, Math.max(0, (kwh / TIER_SPAN) * 100)) }
 }
 
 // ---- 캐시백: 12~3월 사용량을 작년 같은 기간과 ----

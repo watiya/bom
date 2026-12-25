@@ -2,10 +2,10 @@
 import { useState } from 'react'
 import { Act, Btn, Empty, Icon } from '../../ui'
 import { BomFrame } from '../shared'
-import { fixedActive, fixedMonthlySum, fixedState, won, type Fixed } from './calc'
+import { fixedActive, fixedMonthlySum, fixedProblem, fixedState, won, type Fixed } from './calc'
 import { savingsAmount } from './adapter'
 import { insertFixed } from './store'
-import { MonthBar, Seg, useNeedHouse, useSplit } from './parts'
+import { ClosedTags, MonthBar, Seg, monthLabel, press, useNeedHouse, useSplit } from './parts'
 import { FixedSheet, QUICK_FIXED, SpendSheet } from './Sheets'
 
 type Sheet = null | { t: 'fixed'; fixed?: Fixed; name?: string } | { t: 'amount'; fixed: Fixed } | { t: 'spend' }
@@ -29,11 +29,13 @@ export default function Fix() {
   const none = useNeedHouse(house)
   if (none || !house) return null
   const list = fixed.filter((f) => fixedActive(f, month))
+  const later = fixed.filter((f) => f.start > month && (!f.end || f.end > f.start))
   const varN = list.filter((f) => f.amountMode === 'var').length
   const addNew = (name?: string) => setSheet({ t: 'fixed', name })
   return (
     <BomFrame bom="split" right={<MonthBar month={month} onAdd={view.closed ? undefined : () => setSheet({ t: 'spend' })} />}>
       <Seg on="고정비" />
+      {view.closed && <ClosedTags />}
       {list.length === 0 ? (
         <>
           <Empty
@@ -59,9 +61,10 @@ export default function Fix() {
             {list.map((f) => {
               const stt = fixedState(f, view.rec)
               const got = spends.find((s) => s.month === month && s.fixedId === f.id)
-              const sv = f.amountMode === 'var' && stt === 'need' ? savingsAmount(f.pair, month) : { status: 'none' as const }
+              const wrong = stt === 'done' ? null : fixedProblem(f, house)
+              const sv = !wrong && f.amountMode === 'var' && stt === 'need' ? savingsAmount(f.pair, month) : { status: 'none' as const }
               return (
-                <div key={f.id} className="fxr" role="button" style={{ cursor: 'pointer' }} onClick={() => setSheet({ t: 'fixed', fixed: f })}>
+                <div key={f.id} className="fxr" style={{ cursor: 'pointer' }} {...press(() => setSheet({ t: 'fixed', fixed: f }))}>
                   <div className="top">
                     <div className="t1">{f.name}</div>
                     {f.amountMode === 'same' || got ? (
@@ -83,12 +86,17 @@ export default function Fix() {
                         <Icon name="check" />
                         넣음
                       </span>
+                    ) : wrong ? (
+                      <>
+                        <span className="tag">{wrong}</span>
+                        <span className="act">고치기</span>
+                      </>
                     ) : stt === 'need' ? (
                       <>
                         <span className="tag">금액 필요</span>
                         {!view.closed && (
                           <span onClick={(e) => e.stopPropagation()}>
-                            <Act onClick={() => setSheet({ t: 'amount', fixed: f })}>이번 달 금액 넣기</Act>
+                            <Act onClick={() => setSheet({ t: 'amount', fixed: f })}>{monthLabel(month)} 금액 넣기</Act>
                           </span>
                         )}
                       </>
@@ -118,6 +126,22 @@ export default function Fix() {
             고정비 추가
           </button>
           {chips(addNew)}
+        </>
+      )}
+      {later.length > 0 && (
+        <>
+          <div className="lead">나중에 시작</div>
+          <div className="tl">
+            {later.map((f) => (
+              <div key={f.id} className="lr" style={{ cursor: 'pointer' }} {...press(() => setSheet({ t: 'fixed', fixed: f }))}>
+                <div className="tx">
+                  <div className="t1">{f.name}</div>
+                  <div className="t2">{monthLabel(f.start)}부터</div>
+                </div>
+                <span className="go">›</span>
+              </div>
+            ))}
+          </div>
         </>
       )}
       {sheet?.t === 'fixed' && <FixedSheet house={house} fixed={sheet.fixed} name={sheet.name} onClose={() => setSheet(null)} />}

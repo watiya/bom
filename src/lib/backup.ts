@@ -1,5 +1,5 @@
 // 백업 · 복원: `bom:` 로 시작하는 저장 키 전부를 JSON 파일 하나로 (BOM-IA 4-1, SH-BAK). 사진(IndexedDB)은 담지 않는다
-import { ALL_IDS, type ServiceId } from './services'
+import { ALL_IDS, todayStr, type ServiceId } from './services'
 
 export const BACKUP_APP = 'bom'
 export const BACKUP_VERSION = 1
@@ -52,26 +52,55 @@ export function parseBackup(text: string): BackupFile | null {
   }
 }
 
-/** 봄별 건수 미리보기. 키 `bom:<봄>-<이름>:v1` 의 값이 배열이면 길이, 객체면 칸 수, 그 밖은 1 */
+/** 최근 본 것처럼 사용자가 남긴 기록이 아닌 목록 */
+const NOT_RECORDS = ['bom:discard-recent:v1']
+
+/** 봄별 기록 건수 미리보기. 목록(배열)만 줄 수로 센다. 설정 묶음의 칸 수는 기록 수가 아니라서 세지 않는다 */
 export function countByBom(b: BackupFile): Record<ServiceId, number> {
   const out = Object.fromEntries(ALL_IDS.map((id) => [id, 0])) as Record<ServiceId, number>
   for (const [k, v] of Object.entries(b.keys)) {
     const id = ALL_IDS.find((x) => k.startsWith(`bom:${x}-`))
-    if (!id) continue
+    if (!id || NOT_RECORDS.includes(k)) continue
     try {
       const j: unknown = JSON.parse(v)
-      out[id] += Array.isArray(j) ? j.length : j && typeof j === 'object' ? Object.keys(j).length : 1
+      if (Array.isArray(j)) out[id] += j.length
     } catch {
-      out[id] += 1
+      /* 깨진 값은 세지 않음 */
     }
   }
   return out
 }
 
-/** 덮어쓰기: 이 기기의 봄 키를 모두 지우고 파일 것으로 채운다 */
-export function applyBackup(b: BackupFile, storage: Store & Pick<Storage, 'setItem' | 'removeItem'>) {
-  clearBom(storage)
-  for (const [k, v] of Object.entries(b.keys)) storage.setItem(k, v)
+type Writable = Store & Pick<Storage, 'setItem' | 'removeItem'>
+
+/** 덮어쓰기: 이 기기의 봄 키를 모두 지우고 파일 것으로 채운다. 도중에 막히면(저장 공간 부족) 있던 기록을 되돌리고 던진다 */
+export function applyBackup(b: BackupFile, storage: Writable) {
+  const old = makeBackup(storage).keys
+  const fill = (keys: Record<string, string>) => {
+    clearBom(storage)
+    for (const [k, v] of Object.entries(keys)) storage.setItem(k, v)
+  }
+  try {
+    fill(b.keys)
+  } catch (e) {
+    fill(old)
+    throw e
+  }
+}
+
+/** 한 동작이 바꾼 키만 앞 값으로 되돌리는 함수를 만든다. 바뀐 것이 없으면 null (메인 「했음」 되돌리기) */
+export function undoOf(act: () => void, storage: Writable): (() => void) | null {
+  const old = makeBackup(storage).keys
+  act()
+  const now = makeBackup(storage).keys
+  const changed = [...new Set([...Object.keys(old), ...Object.keys(now)])].filter((k) => old[k] !== now[k])
+  if (!changed.length) return null
+  return () => {
+    for (const k of changed) {
+      if (k in old) storage.setItem(k, old[k])
+      else storage.removeItem(k)
+    }
+  }
 }
 
 /** 기록 지우기: 봄 키 전부 */
@@ -79,4 +108,5 @@ export function clearBom(storage: Store & Pick<Storage, 'removeItem'>) {
   for (const k of bomKeys(storage)) storage.removeItem(k)
 }
 
-export const backupFileName = (d = new Date()) => `bom-backup-${d.toISOString().slice(0, 10)}.json`
+/** 파일 이름의 날짜는 이 기기 날짜 (UTC 로 적으면 오전 9시 전에 하루 어긋남) */
+export const backupFileName = (d = new Date()) => `bom-backup-${todayStr(d)}.json`

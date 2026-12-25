@@ -13,6 +13,18 @@ const NAV: Record<string, string> = { 증상: '/fix', '우리 집 설비': '/fix
 /** 봄 안 전환: 증상 · 우리 집 설비 · 고친 기록 */
 export const FxNav = ({ on }: { on: keyof typeof NAV }) => <Pills items={Object.keys(NAV)} on={on} onPick={(t) => navigate(NAV[t])} />
 
+/** 이 방문 기록에 작은 값을 남겨, 다른 화면에 다녀와도 보던 상태로 돌아오게 함 (저장소에는 안 남음) */
+export const keep = (v: object) => window.history.replaceState({ ...window.history.state, ...v }, '')
+export const kept = <T,>(k: string): T | undefined => (window.history.state as Record<string, T> | null)?.[k]
+
+/** 사진 넣는 자리 표시 */
+export const Camera = () => (
+  <svg className="i" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M4.5 7.5h3l1.5-2.5h6l1.5 2.5h3A1.5 1.5 0 0 1 21 9v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18V9a1.5 1.5 0 0 1 1.5-1.5z" />
+    <circle cx="12" cy="13" r="3.5" />
+  </svg>
+)
+
 export const Spacer = () => <div className="spacer" />
 
 /** 증상 목록 한 줄 */
@@ -100,7 +112,7 @@ export function PhotoField({ storeKey, had, value, onChange }: { storeKey: strin
   return (
     <div className="field">
       <label>사진 한 장</label>
-      {url && <img className="photo-prev" src={url} alt="" />}
+      {url && <img className="photo-prev" src={url} alt="고른 사진" />}
       <div className="row2">
         <Act onClick={() => file.current?.click()}>{url ? '사진 바꾸기' : '사진 넣기'}</Act>
         {url && (
@@ -110,7 +122,11 @@ export function PhotoField({ storeKey, had, value, onChange }: { storeKey: strin
         )}
       </div>
       <input ref={file} type="file" accept="image/*" hidden onChange={(e) => (pick(e.target.files?.[0]), (e.target.value = ''))} />
-      {err && <p className="src">사진을 읽지 못함</p>}
+      {err && (
+        <p className="src err" role="alert">
+          사진을 읽지 못함. 다른 사진 고르기
+        </p>
+      )}
     </div>
   )
 }

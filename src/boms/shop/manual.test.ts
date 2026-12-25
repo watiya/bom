@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { guessAmount, loadManual, mallFromLink, removeManual, saveManual, toOffer, upsertManual, validateManual } from './manual'
+import { cleanLink, guessAmount, loadManual, mallFromLink, removeManual, saveManual, toOffer, upsertManual, validateManual } from './manual'
 import type { ManualForm, ManualProduct } from './manual'
 import { rankOffers } from './unitPrice'
 import { categories } from './catalog'
@@ -66,5 +66,26 @@ describe('저장과 순위', () => {
     const ranked = rankOffers([toOffer(m, c.unit)], c, true)
     expect(ranked[0].manual).toBe(true)
     expect(ranked[0].unitPrice).toBeCloseTo(300)
+  })
+})
+
+describe('사람이 적는 꼴 그대로', () => {
+  it('쉼표 · 띄어쓰기 · 원이 섞인 값', () => {
+    const r = validateManual({ ...ok, price: '9,900 원', shipping: '3,000원' }, '매')
+    expect(r.ok && [r.value.price, r.value.shipping]).toEqual([9900, 3000])
+  })
+  it('공유 글 속 주소와 앞이 빠진 주소', () => {
+    expect(cleanLink('이 상품 어때요 https://link.coupang.com/a/abc')).toBe('https://link.coupang.com/a/abc')
+    expect(cleanLink('www.11st.co.kr/products/1')).toBe('https://www.11st.co.kr/products/1')
+    expect(cleanLink('그냥 글')).toBe('그냥 글')
+    expect(cleanLink('javascript:alert(1)')).toBe('javascript:alert(1)')
+  })
+  it('매 · 롤 · 개는 소수로 넣을 수 없다', () => {
+    const r = validateManual({ ...ok, amountPerPack: '10.5' }, '매')
+    expect(!r.ok && r.errors.amountPerPack).toBe('매 수는 정수')
+  })
+  it('개 · 롤은 총수를 한 팩 양으로 채운다', () => {
+    expect(guessAmount('신라면 5개입 x 8', '개')).toEqual({ amountPerPack: '40', packCount: '1' })
+    expect(guessAmount('화장지 30롤', '롤')).toEqual({ amountPerPack: '30', packCount: '1' })
   })
 })

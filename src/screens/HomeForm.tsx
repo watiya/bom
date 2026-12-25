@@ -1,7 +1,7 @@
 // HO 우리 집 · SH-HOME 우리 집 묻기. 시안 common/HO.html · SH.html (BOM-IA 3-4, 4-1)
-import { useState } from 'react'
-import { Link, navigate } from '../router'
-import { Btn, Callout, Field, Opts, Screen, Sheet, Src, SubHeader, Tab } from '../ui'
+import { useState, type MouseEvent } from 'react'
+import { Link, goBack, useLeaveGuard } from '../router'
+import { Btn, Callout, Field, Opts, Screen, Sheet, Src, SubHeader, Tab, useChanged } from '../ui'
 import { tabIds } from '../lib/services'
 import { setHome, useHome, useServices } from '../lib/store'
 import { CONTRACT_LABEL, CONTRACT_ORDER, DWELLING_LABEL, DWELLING_ORDER, cleanHome, isEmptyHome, showsLease, type HomeData } from '../lib/home'
@@ -11,25 +11,46 @@ const dwellingItems = DWELLING_ORDER.map((id) => ({ id, label: DWELLING_LABEL[id
 
 type Key = 'address' | 'moveDate' | 'expiry' | 'landlord' | 'mgmt'
 
-/** 줄 목록 한 줄: 이름 + 오른쪽 입력 + 꺾쇠 (시안 .lr). 비면 「넣기」 */
+/** 줄 목록 한 줄: 이름 + 오른쪽 입력 + 꺾쇠 (시안 .lr). 비면 「넣기」. 빈 날짜 칸은 mm/dd/yyyy 대신 「넣기」를 얹는다 */
 function Line({ label, type = 'text', value, onChange }: { label: string; type?: string; value: string; onChange: (v: string) => void }) {
-  // 비어 있는 날짜 칸은 글 칸으로 두었다가 눌렀을 때 날짜 고르기로 바꾼다 (mm/dd/yyyy 가 보이지 않게)
-  const [focus, setFocus] = useState(false)
-  const shown = type === 'date' && !value && !focus ? 'text' : type
+  const date = type === 'date'
+  const openPicker = (e: MouseEvent<HTMLInputElement>) => {
+    try {
+      e.currentTarget.showPicker?.()
+    } catch {
+      /* 달력을 못 띄우는 브라우저는 칸에 직접 넣기 */
+    }
+  }
   return (
-    <label className="lr">
+    <label className="lr in">
       <div className="tx">
         <div className="t1">{label}</div>
       </div>
-      <input type={shown} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} value={value} placeholder="넣기" aria-label={label} onChange={(e) => onChange(e.target.value)} />
+      <div className="fi">
+        <input
+          type={type}
+          className={date && !value ? 'none' : undefined}
+          value={value}
+          max={date ? '2099-12-31' : undefined}
+          placeholder="넣기"
+          aria-label={label}
+          onClick={date ? openPicker : undefined}
+          onChange={(e) => onChange(e.target.value)}
+        />
+        {date && !value && (
+          <span className="put" aria-hidden="true">
+            넣기
+          </span>
+        )}
+      </div>
       <span className="go">›</span>
     </label>
   )
 }
 
-function useDraft() {
+function useDraft(start?: HomeData) {
   const saved = useHome()
-  const [d, setD] = useState<HomeData>(saved)
+  const [d, setD] = useState<HomeData>(start ?? saved)
   const set = <K extends keyof HomeData>(k: K, v: HomeData[K]) => setD((x) => ({ ...x, [k]: v }))
   return { d, set, saved }
 }
@@ -37,17 +58,18 @@ function useDraft() {
 export function HomeForm() {
   const s = useServices()
   const { d, set, saved } = useDraft()
-  const empty = isEmptyHome(d)
+  // 고친 것이 있을 때만 저장. 모두 비운 것도 고친 것이라 저장할 수 있다
+  const dirty = JSON.stringify(cleanHome(d)) !== JSON.stringify(cleanHome(saved))
+  useLeaveGuard(dirty, '저장하지 않은 값이 있음. 저장하지 않고 나가기')
   const lines = (keys: Key[]) => keys.map((k) => ({ k, ...LINES[k] }))
   const rows = lines(showsLease(d) ? ['address', 'moveDate', 'expiry', 'landlord', 'mgmt'] : ['address', 'moveDate', 'mgmt'])
   const save = () => {
     setHome(cleanHome(d))
-    if (window.history.length > 1) window.history.back()
-    else navigate('/')
+    goBack(true)
   }
   return (
     <Screen>
-      <SubHeader back="뒤로" title="우리 집" right={<Btn kind="ink" sm dis={empty} onClick={save}>저장</Btn>} />
+      <SubHeader back="뒤로" title="우리 집" right={<Btn kind="ink" sm dis={!dirty} onClick={save}>저장</Btn>} />
       <div className="body">
         <p className="note">{isEmptyHome(saved) ? '한 번 넣으면 모든 봄이 씀' : '넣은 값을 모든 봄이 씀'}</p>
         <Field label="계약 유형">
@@ -66,7 +88,7 @@ export function HomeForm() {
           <Callout style={{ marginTop: 14 }}>
             <b>바로 바뀌는 곳</b>
             <br />
-            이사 단계, 누가 내나, 관리 만기 줄, 버리기 동네 처음 값, 버릴 목록 기한, 아끼기 항목 구성
+            이사 단계, 수리비 낼 사람, 관리의 만기 일정, 버리기의 동네와 기한, 아끼기 항목
           </Callout>
         )}
         <div className="tl" style={{ marginTop: 14 }}>
@@ -93,10 +115,12 @@ const LINES: Record<Key, { label: string; type?: string }> = {
 
 /**
  * SH-HOME: 그 순간에 필요한 칸만 묻는 시트. 봄 화면에서 `<HomeSheet fields="lease" onClose=.. />` 로 부른다.
+ * title · note 는 연 자리에 맞춘 제목과 안내. start 를 주면 저장된 값 대신 그 값을 채워 연다(저장을 눌러야 우리 집에 남음).
  * lease = 주소 · 계약 유형 · 이사일 · 계약 만기일(계약 확인), dwelling = 사는 집(아끼기 항목 구성)
  */
-export function HomeSheet({ fields, onClose, onSaved }: { fields: 'lease' | 'dwelling'; onClose: () => void; onSaved?: () => void }) {
-  const { d, set } = useDraft()
+export function HomeSheet({ fields, title, note, start, onClose, onSaved }: { fields: 'lease' | 'dwelling'; title?: string; note?: string; start?: HomeData; onClose: () => void; onSaved?: () => void }) {
+  const { d, set } = useDraft(start)
+  const dirty = useChanged(d)
   const lease = fields === 'lease'
   const save = () => {
     setHome(cleanHome(d))
@@ -105,7 +129,8 @@ export function HomeSheet({ fields, onClose, onSaved }: { fields: 'lease' | 'dwe
   }
   return (
     <Sheet
-      title={lease ? '우리 집 넣기' : '사는 집'}
+      title={title ?? (lease ? '우리 집 넣기' : '사는 집')}
+      dirty={dirty}
       onClose={onClose}
       foot={
         <Btn kind="ink" onClick={save}>
@@ -114,7 +139,7 @@ export function HomeSheet({ fields, onClose, onSaved }: { fields: 'lease' | 'dwe
       }
     >
       <p className="note" style={{ marginTop: 2 }}>
-        {lease ? '계약 확인에 필요한 칸만 묻는 중' : '아끼기 항목 구성에 필요한 칸만 묻는 중'}
+        {note ?? (lease ? '이사 단계와 계약 확인에 쓰는 값' : '아끼기 항목 구성에 쓰는 값')}
       </p>
       {lease ? (
         <>

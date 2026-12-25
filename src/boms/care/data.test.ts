@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { addCustom, addPicks, loadItems, loadLog, markDone, normalizeItems, normalizeLog, saveItems, snooze, undoDone } from './data'
-import { alarmTrigger, buildIcs, careEvents } from './ics'
+import { addCustom, addPicks, loadItems, loadLog, markDone, normalizeItems, normalizeLog, removeLog, saveItems, snooze, undoDone } from './data'
+import { alarmTrigger, buildIcs, careEvents, fold } from './ics'
 import { PRESETS, presetCycle, presetOf } from './presets'
-import { nextDue } from './model'
+import { effectiveDue, nextDue } from './model'
 
 const today = '2026-12-10'
 let n = 0
@@ -126,5 +126,61 @@ describe('캘린더 내보내기', () => {
     expect(t).toContain('DTSTAMP:20261210T010203Z')
     expect(t).toContain('TRIGGER:-P6DT15H')
     expect(t.endsWith('END:VCALENDAR\r\n')).toBe(true)
+  })
+})
+
+describe('되돌림과 기록 지우기', () => {
+  const items = () => snooze(addPicks([], [{ presetId: 'water' }], '2026-06-07', true, () => 'w'), 'w', '2026-12-08')
+  it('되돌리면 미루기와 다음 때까지 그대로', () => {
+    const before = items()
+    const r = markDone(before, [], 'w', done, today, 'L')
+    const u = undoDone(r.items, r.log, 'w', today)
+    expect(effectiveDue(u.items[0], today)).toBe(effectiveDue(before[0], today))
+    expect(u.items[0].snoozeUntil).toBe('2026-12-15')
+  })
+  it('오늘 한 기록을 지우면 다음 때도 돌아오고, 지난 기록은 기록만 지움', () => {
+    const r = markDone(items(), [], 'w', done, today, 'L')
+    const same = removeLog(r.items, r.log, 'L', today)
+    expect(same.items[0].last).toBe('2026-06-07')
+    expect(same.log).toEqual([])
+    const later = removeLog(r.items, r.log, 'L', '2026-12-11')
+    expect(later.items[0].last).toBe(today)
+    expect(later.log).toEqual([])
+  })
+})
+
+describe('캘린더 표준', () => {
+  it('75옥텟에서 접고, 펴면 원래 글', () => {
+    const line = `SUMMARY:${'욕실 실리콘 점검 '.repeat(12)}`
+    const out = fold(line)
+    for (const l of out.split('\r\n')) expect(new TextEncoder().encode(l).length).toBeLessThanOrEqual(75)
+    expect(out.replace(/\r\n /g, '')).toBe(line)
+    expect(fold('A'.repeat(75))).toBe('A'.repeat(75))
+    expect(fold('A'.repeat(76))).toBe(`${'A'.repeat(75)}\r\n A`)
+  })
+  it('줄바꿈은 세 꼴 모두 \\n, 제어 문자는 뺌', () => {
+    const t = buildIcs([{ uid: 'a', title: 'a\r\nb\rc\nd\u0007\\', date: today, lead: 0 }])
+    expect(t).toContain('SUMMARY:a\\nb\\nc\\nd\\\\\r\n')
+  })
+  it('날짜가 바뀌어도 같은 물건은 같은 UID, 물건끼리는 다름', () => {
+    const a = addPicks([], [{ presetId: 'water' }, { presetId: 'purifier' }], today, true, mk)
+    const b = a.map((i) => ({ ...i, last: '2026-12-01' }))
+    const home = { expiry: '', contract: null }
+    const u = (x: typeof a) => careEvents(x, home, today).map((e) => e.uid).sort()
+    expect(u(a)).toEqual(u(b))
+    expect(new Set(u(a)).size).toBe(2)
+  })
+  it('쓰는 철이 지난 물건은 다음 철 첫날로 담김', () => {
+    const ac = addPicks([], [{ presetId: 'ac' }], '2026-08-01', true, mk)
+    expect(careEvents(ac, { expiry: '', contract: null }, today)[0].date).toBe('2027-06-01')
+  })
+})
+
+describe('깨진 날짜', () => {
+  it('달력에 없는 날은 버림', () => {
+    const [i] = normalizeItems([{ id: 'a', name: 'x', last: '2026-02-30', due: '2026-13-01' }])
+    expect(i.last).toBe('')
+    expect(i.due).toBeUndefined()
+    expect(normalizeLog([{ id: 'l', itemId: 'a', date: '2026-02-30' }])).toEqual([])
   })
 })

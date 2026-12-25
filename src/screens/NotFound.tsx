@@ -5,7 +5,7 @@ export function NotFound() {
     <Screen noTab>
       <SubHeader title="봄" />
       <div className="body">
-        <Empty line title="없는 화면" action={<Btn sm to="/">메인으로</Btn>} />
+        <Empty line title="없는 화면" sub="주소가 바뀌었거나 잘못 적힌 링크" action={<Btn sm to="/">메인으로</Btn>} />
       </div>
     </Screen>
   )

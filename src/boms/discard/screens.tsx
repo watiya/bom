@@ -1,14 +1,14 @@
 // 버리기 화면: DS-FD 찾기 · DS-CD 버리는 법 카드 · DS-NB 우리 동네 · DS-LS 버릴 목록 (+ 우리 구 표 보기). 시안 lab/app-ideas/bom-screens/discard
+import { cut, enc } from '../../lib/text'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, navigate } from '../../router'
 import { Act, Btn, Empty, Hero, Icon, Opts, Pills, Search, Src } from '../../ui'
 import { BomFrame } from '../shared'
-import { dueDays } from './logic'
 import { todayStr } from '../../lib/services'
 import { useStoreVersion } from '../../lib/store'
-import { dayLookup, rowsFor, sidoShort, areaKey, type Area, type FeeRow, type FeeTable } from './adapter'
-import { GROUPS, ITEMS, ROAD_ORDER, ROAD_TAG, WASTE_URL, itemById, primaryRoad, tableItem, type Group, type Item, type Road, type RoadKind } from './data'
-import { ACT_LABEL, actsFor, areaLabel, changedFrom, isFinished, itemNames, lineNames, listText, searchItems, searchTable, sumText, won, type ActKey, type Line, type LineValue, type Summary } from './logic'
+import { areaKey, dayLookup, hasDayTables, hasFeeTables, regionUrl, rowsFor, sidoShort, type Area, type FeeRow, type FeeTable } from './adapter'
+import { GROUPS, ITEMS, MAP_URL, ROAD_ORDER, ROAD_TAG, dicSearch, itemById, ownItem, primaryRoad, tableItem, type Group, type Item, type Road, type RoadKind } from './data'
+import { MARK_LABEL, NAME_MAX, actsFor, areaLabel, changedFrom, dueDays, dueText, exactHit, isFinished, isUnsure, itemNames, leftText, lineNames, listText, matchedAlias, restoreLines, searchItems, searchTable, won, type ActKey, type Line, type LineValue, type Summary } from './logic'
 import { DsSheet, type SheetState } from './sheets'
 import { currentArea, currentDue, homeArea, loadDue, loadLines, loadRecent, loadStoredArea, saveArea, saveLines, snapshot, touchRecent, updateLine } from './store'
 import './discard.css'
@@ -66,91 +66,140 @@ const Out = ({ href, children }: { href: string; children: ReactNode }) => (
     {children}
   </a>
 )
-const itemOf = (id: string): Item | null => (id.startsWith('tbl:') ? tableItem(id.slice(4)) : (itemById(id) ?? null))
 const loadTable = () => snapshot().table
+/** `tbl:이름` 은 우리 구 표에 있으면 대형폐기물 카드, 없으면 직접 적은 물건 */
+function itemOf(id: string): Item | null {
+  if (!id.startsWith('tbl:')) return itemById(id) ?? null
+  const name = id.slice(4).trim()
+  if (!name) return null
+  const table = loadTable()
+  return table && rowsFor(table, [name]).length > 0 ? tableItem(name) : ownItem(name)
+}
+const itemTo = (id: string) => `/discard/item/${enc(id)}`
+
+/** 구청 안내로 가는 단 하나의 줄: 수수료 · 신고 · 요일은 구마다 달라 누리집 지역별 안내로 보낸다 */
+const RegionRow = ({ area, sub }: { area: Area | null; sub: string }) => (
+  <Out href={regionUrl(area)}>
+    <div className="tx">
+      <div className="t1">{area ? `${area.sigungu} 안내 찾기` : '우리 구 안내 찾기'}</div>
+      <div className="t2">{sub}. 분리배출 누리집 지역별 안내로 이동</div>
+    </div>
+    <span className="go">›</span>
+  </Out>
+)
 
 /* ---------- DS-FD 찾기 ---------- */
 
+/** 되돌아왔을 때 찾던 말과 묶음이 남도록 기록 칸에 적어 둔다 (주소로 바로 들어온 ?q= 와도 구분) */
+interface FindState {
+  dsQ?: string
+  dsG?: Group | null
+}
+const findState = () => (window.history.state ?? {}) as FindState
+
+const ALL = '전체'
+
 function Find() {
-  const [q, setQ] = useState(() => new URLSearchParams(window.location.search).get('q') ?? '')
-  const [group, setGroup] = useState<Group | null>(null)
-  const ref = useRef(q)
+  const [q, setQ] = useState(() => findState().dsQ ?? new URLSearchParams(window.location.search).get('q') ?? '')
+  const [group, setGroup] = useState<Group | null>(() => findState().dsG ?? null)
   useEffect(() => {
-    if (!ref.current) return
-    const hit = searchItems(ref.current)
-    if (hit.length === 1) navigate(`/discard/item/${hit[0].id}`, true)
-  }, [])
+    // 다른 봄에서 ?q= 로 들어와 하나만 걸리면 바로 그 물건으로
+    if (!q || findState().dsQ !== undefined) return
+    const hit = searchItems(q)
+    if (hit.length === 1) navigate(itemTo(hit[0].id), true)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const keep = (dsQ: string, dsG: Group | null) => {
+    setQ(dsQ)
+    setGroup(dsG)
+    try {
+      window.history.replaceState({ ...window.history.state, dsQ, dsG }, '', window.location.pathname)
+    } catch {
+      /* 기록 칸을 못 쓰면 되돌아왔을 때 처음 화면 */
+    }
+  }
   return (
     <Shell seg="찾기">
       {(open) => {
-        const area = currentArea()
         const table = loadTable()
         const hits = searchItems(q)
         const tbl = searchTable(q, table)
-        const typed = q.trim() !== ''
-        const recent = loadRecent().map(itemOf).filter((i): i is Item => !!i)
+        const word = cut(q.trim(), NAME_MAX)
+        const recent = loadRecent().map(itemOf).filter((i): i is Item => !!i && i.roads.length > 0)
+        const addOwn = () => open({ t: 'size', itemId: '', name: word, road: 'other', names: [word] })
+        const held = loadLines().filter((l) => l.itemId === '' && l.name === word)
+        if (!word)
+          return (
+            <>
+              <Search placeholder="예: 소파, 건전지, 우산" value={q} onChange={(v) => keep(v, group)} />
+              {!currentArea() && hasFeeTables() && (
+                <Callout style={{ marginBottom: 14 }}>
+                  <div className="row-in">
+                    <div className="tx"><b>동네 고르기</b><div className="t2">동네 고르면 우리 구 값 표시</div></div>
+                    <Btn kind="pri" sm onClick={() => open({ t: 'area' })}>고르기</Btn>
+                  </div>
+                </Callout>
+              )}
+              <Opts items={[{ id: ALL, label: ALL }, ...GROUPS.map((g) => ({ id: g, label: g }))]} on={group ?? ALL} onPick={(g) => keep(q, !g || g === ALL ? null : g)} />
+              {!group && recent.length > 0 && (
+                <>
+                  <Sec t="최근 본 것" />
+                  <div className="chiprow ds-recent">
+                    {recent.map((i) => <Link key={i.id} to={itemTo(i.id)} className="pill">{i.name}</Link>)}
+                  </div>
+                </>
+              )}
+              {GROUPS.filter((g) => !group || g === group).map((g) => {
+                const list = ITEMS.filter((i) => i.group === g)
+                return (
+                  <section key={g}>
+                    <Sec t={g} r={<span className="note" style={{ margin: 0 }}>{list.length}개</span>} />
+                    <div className="ds-grid">{list.map((i) => <Cell key={i.id} item={i} />)}</div>
+                  </section>
+                )
+              })}
+            </>
+          )
+        const any = hits.length + tbl.length > 0
         return (
           <>
-            <Search placeholder="버릴 물건 검색 (예: 물건 이름)" value={q} onChange={setQ} />
-            {!typed && (
+            <Search placeholder="예: 소파, 건전지, 우산" value={q} onChange={(v) => keep(v, group)} />
+            {any && (
               <>
-                {!area && (
-                  <Callout style={{ marginBottom: 4 }}>
-                    <div className="row-in">
-                      <div className="tx">
-                        <b>동네 고르기</b>
-                        <div className="t2">동네 고르면 우리 구 값 표시</div>
-                      </div>
-                      <Btn kind="pri" sm onClick={() => open({ t: 'area' })}>고르기</Btn>
-                    </div>
-                  </Callout>
-                )}
-                <Sec t="묶음" r={<span className="note" style={{ margin: 0 }}>품목 {ITEMS.length}개</span>} />
-                <Opts items={GROUPS.map((g) => ({ id: g, label: g }))} on={group} onPick={setGroup} />
-                {group && ITEMS.filter((i) => i.group === group).map((i) => <ResCard key={i.id} item={i} />)}
-                {!group && (
-                  <>
-                    <Sec t="최근 본 것" />
-                    {recent.length === 0 ? (
-                      <Empty line title="본 물건 없음" />
-                    ) : (
-                      <div className="tl">
-                        {recent.map((i) => (
-                          <Link key={i.id} to={`/discard/item/${encodeURIComponent(i.id)}`} className="tr nav">
-                            <div className="tx"><div className="t1">{i.name}</div></div>
-                            <TagOf kind={primaryRoad(i)} />
-                            <span className="go">›</span>
-                          </Link>
-                        ))}
-                      </div>
-                    )}
-                  </>
-                )}
+                <div className="hint"><span>결과 {hits.length + tbl.length}개</span></div>
+                {hits.map((i) => <ResCard key={i.id} item={i} sub={matchedAlias(q, i) ?? undefined} />)}
+                {tbl.map((n) => <ResCard key={`t:${n}`} item={tableItem(n)} sub="우리 구 표에만 있는 이름" />)}
               </>
             )}
-            {typed && (hits.length > 0 || tbl.length > 0) && (
+            {!(any && exactHit(q)) && (
               <>
-                <div className="hint">
-                  <b>{q.trim()}</b>
-                  <span>결과 {hits.length + tbl.length}개</span>
+                {any ? (
+                  <Sec t="찾는 물건이 아닐 때" />
+                ) : (
+                  <Empty title={<span className="ds-wrap">「{word}」 안내 없음</span>} sub="누리집 품목사전에서 찾거나 목록에 바로 담기" />
+                )}
+                <div className="tl" style={{ marginTop: any ? 0 : 12 }}>
+                  <Out href={dicSearch(word)}>
+                    <div className="tx"><div className="t1">누리집에서 찾기</div><div className="t2 ds-wrap">분리배출 누리집 품목사전 「{word}」 검색으로 이동</div></div>
+                    <span className="go">›</span>
+                  </Out>
+                  {held.length > 0 ? (
+                    <Link to="/discard/list" className="lr">
+                      <div className="tx"><div className="t1">버릴 목록에 담김</div><div className="t2 ds-wrap">{word} {held.reduce((n, l) => n + l.qty, 0)}개</div></div>
+                      <span className="go">›</span>
+                    </Link>
+                  ) : (
+                    <button type="button" className="lr" onClick={addOwn}>
+                      <div className="tx"><div className="t1">이 이름으로 목록에 담기</div><div className="t2 ds-wrap">{word}</div></div>
+                      <span className="go">›</span>
+                    </button>
+                  )}
+                  {table && (
+                    <Link to="/discard/table" className="lr">
+                      <div className="tx"><div className="t1">우리 구 대형폐기물 표 보기</div></div>
+                      <span className="go">›</span>
+                    </Link>
+                  )}
                 </div>
-                {hits.map((i) => <ResCard key={i.id} item={i} />)}
-                {tbl.map((n) => <ResCard key={`t:${n}`} item={tableItem(n)} fromTable />)}
-              </>
-            )}
-            {typed && hits.length === 0 && tbl.length === 0 && (
-              <>
-                <Empty
-                  title="찾는 물건 없음"
-                  sub="우리 구 표에서 이름으로 찾거나 누리집 검색 이용"
-                  action={
-                    <div style={{ marginTop: 14 }}>
-                      <Btn kind="pri" block to="/discard/table">우리 구 대형폐기물 표 전체 보기</Btn>
-                      <a className="btn block" style={{ marginTop: 8, boxShadow: 'inset 0 0 0 1.5px var(--line2)' }} href={WASTE_URL} target="_blank" rel="noopener noreferrer">누리집에서 찾기</a>
-                    </div>
-                  }
-                />
-                <Src>누리집은 분리배출 누리집으로 이동</Src>
               </>
             )}
           </>
@@ -160,14 +209,24 @@ function Find() {
   )
 }
 
-function ResCard({ item, fromTable }: { item: Item; fromTable?: boolean }) {
+/** 첫 화면 품목 칸: 이름 + 맨 앞 길 */
+function Cell({ item }: { item: Item }) {
+  const k = primaryRoad(item)
   return (
-    <Link to={`/discard/item/${encodeURIComponent(item.id)}`} className="card">
-      <div className="art" />
+    <Link to={itemTo(item.id)} className="ds-cell">
+      <b>{item.name}</b>
+      <TagOf kind={k} />
+    </Link>
+  )
+}
+
+function ResCard({ item, sub }: { item: Item; sub?: string }) {
+  return (
+    <Link to={itemTo(item.id)} className="card">
       <div className="tx">
         <div className="t1">{item.name}</div>
-        <div className="t2">{fromTable ? '우리 구 표에만 있는 이름' : item.group}</div>
-        <div className="tags">{fromTable ? <span className="tag">우리 구 표</span> : kindsOf(item).map((k) => <TagOf key={k} kind={k} />)}</div>
+        <div className="t2">{sub ? `${sub} · ${item.verdict.t}` : item.verdict.t}</div>
+        <div className="tags">{kindsOf(item).map((k) => <TagOf key={k} kind={k} />)}</div>
       </div>
       <span className="go">›</span>
     </Link>
@@ -178,7 +237,7 @@ function ResCard({ item, fromTable }: { item: Item; fromTable?: boolean }) {
 
 type LargeState = 'ok' | 'noarea' | 'nodata' | 'norow'
 function largeState(area: Area | null, table: FeeTable | null, item: Item): { st: LargeState; rows: FeeRow[] } {
-  if (!area) return { st: 'noarea', rows: [] }
+  if (!area && hasFeeTables()) return { st: 'noarea', rows: [] }
   if (!table) return { st: 'nodata', rows: [] }
   const rows = rowsFor(table, itemNames(item))
   return rows.length ? { st: 'ok', rows } : { st: 'norow', rows: [] }
@@ -203,7 +262,7 @@ function LargeBlock({ item, area, table, open }: { item: Item; area: Area | null
   return (
     <div className="tl">
       <div className="rh">
-        <TagOf kind="large" />우리 구 값
+        <TagOf kind="large" />{st === 'ok' || st === 'noarea' ? '우리 구 값' : '대형폐기물'}
       </div>
       {st === 'ok' &&
         rows.map((r, i) => (
@@ -221,25 +280,7 @@ function LargeBlock({ item, area, table, open }: { item: Item; area: Area | null
           <Btn kind="pri" sm onClick={() => open({ t: 'area' })}>고르기</Btn>
         </div>
       )}
-      {(st === 'nodata' || st === 'norow') && (
-        <div className="lr">
-          <div className="tx">
-            <div className="t1">{st === 'nodata' ? '우리 구 자료 없음' : '우리 구 표에 이 물건이 없음'}</div>
-            <div className="t2">값을 추정하지 않음</div>
-          </div>
-        </div>
-      )}
-      {st === 'ok' || st === 'noarea' ? (
-        <Out href={WASTE_URL}>
-          <div className="tx"><div className="t1">신고 안내</div><div className="t2">분리배출 누리집 지역별 안내로 이동</div></div>
-          <span className="go">›</span>
-        </Out>
-      ) : (
-        <Out href={WASTE_URL}>
-          <div className="tx"><div className="t1">구청 안내 확인</div><div className="t2">분리배출 누리집 지역별 안내로 이동</div></div>
-          <span className="go">›</span>
-        </Out>
-      )}
+      <RegionRow area={area} sub={st === 'ok' ? '신고 방법' : '수수료와 신고 방법'} />
     </div>
   )
 }
@@ -271,9 +312,8 @@ function RoadBlock({ road, item, area, table, open }: { road: Road; item: Item; 
 
 function ItemCard({ params }: { params: Record<string, string> }) {
   const item = itemOf(params.id)
-  const [added, setAdded] = useState<{ spec: string; qty: number } | null>(null)
   useEffect(() => {
-    if (item) touchRecent(item.id)
+    if (item && item.roads.length > 0) touchRecent(item.id)
   }, [item?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!item)
     return (
@@ -281,40 +321,46 @@ function ItemCard({ params }: { params: Record<string, string> }) {
         {() => <Empty title="찾는 물건 없음" action={<Btn kind="pri" sm to="/discard">찾기</Btn>} />}
       </Shell>
     )
+  const own = item.roads.length === 0
+  const title = own ? '버리는 법' : item.name.length > 9 ? `${item.name.slice(0, 9)}…` : item.name
   return (
-    <Shell title={item.name} tag={item.id.startsWith('tbl:') ? '우리 구 표' : item.group}>
+    <Shell title={title} tag={own ? undefined : item.id.startsWith('tbl:') ? '우리 구 표' : item.group}>
       {(open) => {
         const area = currentArea()
         const table = loadTable()
         const main = item.roads.filter((r) => !r.fallback)
         const fallback = item.roads.filter((r) => r.fallback)
-        const big = primaryRoad(item) === 'large'
-        const ls = largeState(area, table, item).st
-        const sub = big ? (ls === 'ok' ? item.verdict.s : ls === 'noarea' ? '동네 고르면 값 표시' : '우리 구 값 자료 없음') : item.verdict.s
-        const noteSrc = big ? (ls === 'noarea' ? '동네 없이 담으면 동네 고른 뒤 값이 채워짐' : ls === 'ok' ? null : '담으면 값 모르는 물건으로 셈') : null
         const road = primaryRoad(item)
-        const add = () => open({ t: 'size', itemId: item.id.startsWith('tbl:') ? '' : item.id, name: item.name, road, names: itemNames(item), onAdded: setAdded })
+        const ls = largeState(area, table, item).st
+        const priced = item.roads.some((r) => r.kind === 'large') && ls === 'ok' && table
+        const itemId = item.id.startsWith('tbl:') ? '' : item.id
+        const held = loadLines().filter((l) => (itemId ? l.itemId === itemId : l.itemId === '' && l.name === item.name))
+        const near = own ? searchItems(item.name) : []
+        const add = () => open({ t: 'size', itemId, name: item.name, road, names: itemNames(item) })
         return (
           <>
-            <Hero kicker={item.verdict.k} title={item.verdict.t} sub={sub} />
+            <Hero kicker={item.verdict.k} title={<span className="ds-wrap">{item.verdict.t}</span>} sub={item.verdict.s} />
             {item.varies && (
               <Callout soft style={{ marginTop: 12 }}>
                 <div className="row-in">
                   <div className="tx">구마다 다름<div className="t2">조례에 따라 달라지는 물건</div></div>
-                  <a className="act" href={WASTE_URL} target="_blank" rel="noopener noreferrer">우리 구 안내</a>
+                  <a className="act" href={regionUrl(area)} target="_blank" rel="noopener noreferrer">우리 구 안내</a>
                 </div>
               </Callout>
             )}
-            {added && (
+            {own && (
+              <div className="tl" style={{ marginTop: 12 }}>
+                <Out href={dicSearch(item.name)}>
+                  <div className="tx"><div className="t1">누리집에서 찾기</div><div className="t2">분리배출 누리집 품목사전에서 이 이름 검색</div></div>
+                  <span className="go">›</span>
+                </Out>
+                <RegionRow area={area} sub="대형폐기물 수수료와 신고 방법" />
+              </div>
+            )}
+            {near.length > 0 && (
               <>
-                <div className="card" style={{ marginTop: 12 }}>
-                  <div className="tx">
-                    <div className="t1">버릴 목록에 담김</div>
-                    <div className="t2">{[added.spec, `${added.qty}개`].filter(Boolean).join(' · ')}</div>
-                  </div>
-                  <span className="done"><Icon name="check" />담김</span>
-                </div>
-                <Btn kind="pri" block to="/discard/list"><span className="cta-t">목록 보기</span></Btn>
+                <Sec t="비슷한 물건" />
+                {near.slice(0, 3).map((i) => <ResCard key={i.id} item={i} />)}
               </>
             )}
             {main.map((r, i) => (
@@ -322,20 +368,28 @@ function ItemCard({ params }: { params: Record<string, string> }) {
                 <RoadBlock road={r} item={item} area={area} table={table} open={open} />
               </div>
             ))}
-            {fallback.length > 0 && <Sec t="무상 수거가 안 될 때" />}
+            {fallback.length > 0 && <Sec t={item.fallbackTitle ?? '무상 수거가 안 될 때'} />}
             {fallback.map((r, i) => (
               <RoadBlock key={i} road={r} item={item} area={area} table={table} open={open} />
             ))}
-            {big && ls === 'ok' && table && <Src>기준일 {table.asOf} · 관리기관 {table.org} · 공공데이터 표준데이터</Src>}
-            {!added && (
-              <div style={{ marginTop: 14 }}>
-                <Btn kind="pri" block onClick={add}>
-                  <span className="cta-t">버릴 목록에 담기</span>
-                </Btn>
-              </div>
+            <div className="ds-add">
+              {held.length > 0 && (
+                <Link to="/discard/list" className="card">
+                  <span className="ds-ok"><Icon name="check" /></span>
+                  <div className="tx">
+                    <div className="t1">버릴 목록에 {held.reduce((n, l) => n + l.qty, 0)}개 담김</div>
+                    <div className="t2">목록 보기</div>
+                  </div>
+                  <span className="go">›</span>
+                </Link>
+              )}
+              <Btn kind={held.length > 0 ? undefined : 'pri'} block onClick={add}>{held.length > 0 ? '더 담기' : '버릴 목록에 담기'}</Btn>
+            </div>
+            {priced && <Src>기준일 {table.asOf} · 관리기관 {table.org} · 공공데이터 표준데이터</Src>}
+            {item.source && <Src>{item.source}</Src>}
+            {item.src && (
+              <a className="ds-srclink" href={item.src.href} target="_blank" rel="noopener noreferrer">품목사전 「{item.src.label}」 열기 · {item.src.at} 확인</a>
             )}
-            {noteSrc && <Src>{noteSrc}</Src>}
-            <Src>{item.source}</Src>
           </>
         )
       }}
@@ -359,18 +413,21 @@ function Neighborhood() {
         const needZone = zones.length > 1 && !zone
         const big = (
           <>
-            <Sec t="큰 물건" />
+            <Sec t="버리는 곳 · 신고" />
             <div className="tl">
-              <Link to="/discard/table" className="lr">
-                <div className="tx"><div className="t1">우리 구 대형폐기물 표 보기</div></div>
-                <span className="go">›</span>
-              </Link>
-              <Out href={WASTE_URL}>
-                <div className="tx"><div className="t1">신고 안내</div></div>
+              <RegionRow area={area} sub={day.status === 'ok' ? '대형폐기물 신고 방법' : '배출 요일, 대형폐기물 수수료와 신고 방법'} />
+              {loadTable() && (
+                <Link to="/discard/table" className="lr">
+                  <div className="tx"><div className="t1">우리 구 대형폐기물 표 보기</div></div>
+                  <span className="go">›</span>
+                </Link>
+              )}
+              <Out href={MAP_URL}>
+                <div className="tx"><div className="t1">가까운 수거함 찾기</div><div className="t2">건전지 · 형광등 · 소형 전자제품 · 헌 옷. 분리배출 누리집 지도로 이동</div></div>
                 <span className="go">›</span>
               </Out>
               <button type="button" className="lr" onClick={() => open({ t: 'free' })}>
-                <div className="tx"><div className="t1">무상 방문 수거</div></div>
+                <div className="tx"><div className="t1">폐가전 무상 방문 수거</div><div className="t2">대형 가전 1대부터 무료</div></div>
                 <span className="go">›</span>
               </button>
             </div>
@@ -379,7 +436,7 @@ function Neighborhood() {
         if (!area)
           return (
             <>
-              <Empty title="동네 없음" sub="동네 고르면 배출 요일과 시간 표시" action={<Btn kind="pri" onClick={() => open({ t: 'area' })}>동네 고르기</Btn>} />
+              <Empty title="동네 없음" sub={hasDayTables() ? '동네 고르면 배출 요일과 시간 표시' : '동네 고르면 그 지역 안내로 바로 연결'} action={<Btn kind="pri" onClick={() => open({ t: 'area' })}>동네 고르기</Btn>} />
               {big}
             </>
           )
@@ -410,12 +467,7 @@ function Neighborhood() {
                 </div>
               </Callout>
             )}
-            {day.status === 'nodata' ? (
-              <>
-                <Sec t="배출 요일 · 시간" />
-                <Empty title="우리 동네 배출 요일 자료 없음" sub="담당 부서에 확인" />
-              </>
-            ) : needZone ? (
+            {day.status === 'nodata' ? null : needZone ? (
               <>
                 <Sec t="배출 요일 · 시간" />
                 <Empty line title="관리구역 고르면 요일 표시" />
@@ -458,12 +510,11 @@ function TableScreen() {
     <Shell title="우리 구 대형폐기물 표">
       {(open) => {
         const { area, lk, table } = snapshot()
-        if (!area) return <Empty title="동네 없음" sub="동네 고르면 우리 구 표 표시" action={<Btn kind="pri" onClick={() => open({ t: 'area' })}>동네 고르기</Btn>} />
+        if (!area) return <Empty title="동네 없음" sub={hasFeeTables() ? '동네 고르면 우리 구 표 표시' : '동네 고르면 그 지역 안내로 바로 연결'} action={<Btn kind="pri" onClick={() => open({ t: 'area' })}>동네 고르기</Btn>} />
         if (lk.status === 'nodata' || !table)
           return (
             <>
-              <Empty title="우리 구 자료 없음" sub="값을 추정하지 않음. 구청 안내 확인" action={<a className="btn pri" href={WASTE_URL} target="_blank" rel="noopener noreferrer">구청 안내 확인</a>} />
-              <Src>{areaLabel(area)}</Src>
+              <Empty title={`${areaLabel(area)} 수수료 표 연결 전`} sub="분리배출 누리집에서 수수료와 신고 방법 확인" action={<a className="btn pri" href={regionUrl(area)} target="_blank" rel="noopener noreferrer">{area.sigungu} 안내 찾기</a>} />
             </>
           )
         return (
@@ -491,71 +542,62 @@ function TableScreen() {
 
 const SPEC_LABEL: Partial<Record<RoadKind, string>> = { free: '무상 방문 수거', box: '전용 수거함', rec: '재활용', bag: '종량제 봉투', other: '조례 기준' }
 
-function Swipe({ onRemove, onOpen, children }: { onRemove: () => void; onOpen: () => void; children: ReactNode }) {
+function Swipe({ onRemove, label, children }: { onRemove: () => void; label: string; children: ReactNode }) {
   const [shown, setShown] = useState(false)
   const x0 = useRef<number | null>(null)
-  const moved = useRef(false)
   return (
     <div
       className={`swp${shown ? ' open' : ''}`}
-      onPointerDown={(e) => ((x0.current = e.clientX), (moved.current = false))}
+      onPointerDown={(e) => (x0.current = e.clientX)}
       onPointerUp={(e) => {
         if (x0.current === null) return
         const dx = e.clientX - x0.current
         x0.current = null
-        if (dx < -40) (setShown(true), (moved.current = true))
-        else if (dx > 40) (setShown(false), (moved.current = true))
-      }}
-      onClick={(e) => {
-        if (moved.current) return
-        if ((e.target as HTMLElement).closest('button,a')) return
-        if (shown) setShown(false)
-        else onOpen()
+        if (dx < -40) setShown(true)
+        else if (dx > 40) setShown(false)
       }}
     >
-      <button type="button" className="rm" onClick={onRemove}>빼기</button>
+      <button type="button" className="rm" aria-label={label} onClick={onRemove}>빼기</button>
       {children}
     </div>
   )
 }
 
-function LineRow({ l, v, area, open }: { l: Line; v: LineValue; area: Area | null; open: Open }) {
+function LineRow({ l, v, area, open, onRemove }: { l: Line; v: LineValue; area: Area | null; open: Open; onRemove: () => void }) {
   const fin = isFinished(l)
   const prev = changedFrom(l, v, area)
-  const names = lineNames(l)
-  const spec =
-    v.kind === 'amount' ? [v.spec, `${l.qty}개`] : v.kind === 'unknown' ? [l.spec || (l.road === 'large' ? '규격 모름' : ''), `${l.qty}개`] : [SPEC_LABEL[l.road] ?? '', `${l.qty}개`]
+  const spec = [v.kind === 'amount' ? v.spec : l.spec || (isUnsure(l) ? '버리는 길 확인 전' : (SPEC_LABEL[l.road] ?? '')), `${l.qty}개`]
+  const noSpec = v.kind === 'unknown' && v.reason === 'nospec'
   const toggle = (a: ActKey) => {
     if (a === 'reserve' && !l.done.reserve) return open({ t: 'free', line: l })
     updateLine(l.id, (x) => ({ ...x, done: { ...x.done, [a]: !x.done[a] }, seen: a === 'report' && v.kind === 'amount' && area ? { area: areaKey(area), fee: v.each } : x.seen }))
   }
   return (
-    <Swipe onRemove={() => saveLines(loadLines().filter((x) => x.id !== l.id))} onOpen={() => navigate(`/discard/item/${encodeURIComponent(l.itemId || `tbl:${l.name}`)}`)}>
+    <Swipe onRemove={onRemove} label={`${l.name} 빼기`}>
       <div className={`lsr${fin ? ' fin' : ''}`}>
         <div className="top">
-          <div className="nm">{l.name}</div>
+          <Link to={itemTo(l.itemId || `tbl:${l.name}`)} className="nm">{l.name}</Link>
           <div className="val">
             {v.kind === 'free' && '무료'}
-            {v.kind === 'tag' && <span className="tag">{v.tag}</span>}
             {v.kind === 'amount' && (v.total === 0 ? '무료' : won(v.total))}
-            {v.kind === 'unknown' && <span className="tag">값 모름</span>}
             {prev !== null && v.kind === 'amount' && <small>이전 {won(prev * l.qty)}</small>}
           </div>
         </div>
+        <div className="spec">
+          {spec.filter(Boolean).join(' · ')}
+          {prev !== null && <span className="tag pt" style={{ marginLeft: 6 }}>값 바뀜</span>}
+        </div>
         <div className="bot">
-          <span className="spec">
-            {spec.filter(Boolean).join(' · ')}
-            {prev !== null && <span className="tag pt" style={{ marginLeft: 6 }}>값 바뀜</span>}
-          </span>
+          <button type="button" className="act q" aria-label={`${l.name} ${noSpec ? '규격 고르기' : '고치기'}`} onClick={() => open({ t: 'size', itemId: l.itemId, name: l.name, road: l.road, names: lineNames(l), line: l, onRemove })}>
+            {noSpec ? '규격 고르기' : '고치기'}
+          </button>
           <span className="acts">
-            {v.kind === 'unknown' && v.reason === 'nospec' && <Act q onClick={() => open({ t: 'size', itemId: l.itemId, name: l.name, road: l.road, names, line: l })}>규격 고르기</Act>}
-            {actsFor(l.road).map((a) =>
-              l.done[a] ? (
-                <button key={a} type="button" className="done" onClick={() => toggle(a)}><Icon name="check" />{ACT_LABEL[a]}</button>
-              ) : (
-                <Act key={a} onClick={() => toggle(a)}>{ACT_LABEL[a]}</Act>
-              ),
-            )}
+            {actsFor(l.road).map((a) => (
+              <button key={a} type="button" className={l.done[a] ? 'done' : 'act'} aria-pressed={!!l.done[a]} aria-label={`${l.name} ${MARK_LABEL[a]}`} onClick={() => toggle(a)}>
+                {l.done[a] && <Icon name="check" />}
+                {MARK_LABEL[a]}
+              </button>
+            ))}
           </span>
         </div>
       </div>
@@ -566,64 +608,96 @@ function LineRow({ l, v, area, open }: { l: Line; v: LineValue; area: Area | nul
 function DueNote({ open }: { open: Open }) {
   const due = currentDue()
   if (!due) return null
-  const d = dueDays(due, todayStr())
   const follow = loadDue().follow
+  const [, m, d] = due.split('-').map(Number)
   return (
     <Callout soft style={{ marginBottom: 12 }}>
       <div className="row-in">
-        <div className="tx">{d > 0 ? `이사 전까지 D-${d}` : d === 0 ? '이사 전까지 오늘' : `기한 ${-d}일 지남`}<div className="t2">{follow ? '우리 집 이사일 기준' : '직접 정한 기한'}</div></div>
+        <div className="tx">{dueText(dueDays(due, todayStr()), follow)}<div className="t2">{m}월 {d}일 · {follow ? '우리 집 이사일' : '직접 정한 기한'}</div></div>
         <Act onClick={() => open({ t: 'due' })}>기한 바꾸기</Act>
       </div>
     </Callout>
   )
 }
 
-function SumHero({ sum, done, text }: { sum: Summary; done: boolean; text: string }) {
-  const [copied, setCopied] = useState(false)
-  if (done)
-    return (
-      <div className="hero compact">
-        <div className="k">처리 완료</div>
-        <div className="t">모두 처리함</div>
-        <div className="s">신고와 내놓음 끝 · 물건 {sum.count}개</div>
-      </div>
-    )
+/** 글로 복사. 클립보드가 막힌 브라우저에서는 옛 방식으로 한 번 더, 그래도 안 되면 안 됐다고 알린다 */
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {
+    const t = document.createElement('textarea')
+    t.value = text
+    t.style.cssText = 'position:fixed;opacity:0'
+    document.body.append(t)
+    t.select()
+    const ok = document.execCommand('copy')
+    t.remove()
+    return ok
+  }
+}
+
+function SumHero({ sum, lines, text }: { sum: Summary; lines: Line[]; text: string }) {
+  const [said, setSaid] = useState('')
+  const left = lines.filter((l) => !isFinished(l))
+  const all = left.length === 0
+  const k = all ? '처리 완료' : sum.hasTotal ? '예상 합계 · 스티커 값만' : '버릴 목록'
+  const t = all ? '모두 끝' : sum.hasTotal ? won(sum.total) : `${lines.length}가지 중 ${lines.length - left.length}가지 끝`
+  const s = all ? `물건 ${sum.count}개` : sum.hasTotal ? `운반비 별도${sum.free > 0 ? ` · 무료 ${sum.free}개` : ''} · 물건 ${sum.count}개` : `남은 일 ${leftText(lines)}`
+  const copy = async () => {
+    setSaid((await copyText(text)) ? '복사함' : '복사 안 됨')
+    window.setTimeout(() => setSaid(''), 1800)
+  }
   return (
     <div className="hero compact split">
-      <div>
-        <div className="k">예상 합계 · 스티커 값만</div>
-        <div className="t">{sumText(sum)}</div>
-        <div className="s">운반비 별도{sum.free > 0 ? ` · 무료 ${sum.free}개` : ''} · 물건 {sum.count}개</div>
+      <div className="tx">
+        <div className="k">{k}</div>
+        <div className="t">{t}</div>
+        <div className="s">{s}</div>
       </div>
-      <button
-        type="button"
-        className="btn sm"
-        onClick={() =>
-          navigator.clipboard
-            ?.writeText(text)
-            .then(() => (setCopied(true), window.setTimeout(() => setCopied(false), 1800)))
-            .catch(() => {})
-        }
-      >
-        {copied ? '복사함' : '목록 글로 복사'}
-      </button>
+      <button type="button" className="btn sm" onClick={copy}><span aria-live="polite">{said || '글로 복사'}</span></button>
     </div>
   )
 }
 
+type Gone = { at: number; line: Line }[]
+
 function ListScreen() {
+  const [gone, setGone] = useState<Gone>([])
+  useEffect(() => {
+    if (gone.length === 0) return
+    const t = window.setTimeout(() => setGone([]), 7000)
+    return () => window.clearTimeout(t)
+  }, [gone])
+  const drop = (test: (l: Line) => boolean) => {
+    const all = loadLines()
+    setGone(all.flatMap((line, at) => (test(line) ? [{ at, line }] : [])))
+    saveLines(all.filter((l) => !test(l)))
+  }
+  const undo = gone.length > 0 && (
+    <div className="ds-undo" role="status">
+      <span className="ds-wrap">{gone.length === 1 ? gone[0].line.name : `물건 ${gone.length}가지`} 뺌</span>
+      <button type="button" onClick={() => (saveLines(restoreLines(loadLines(), gone)), setGone([]))}>되돌리기</button>
+    </div>
+  )
   return (
     <Shell seg="버릴 목록">
       {(open) => {
-        const { area, lk, lines, vals, sum, due, table } = snapshot()
+        const { area, lk, lines, vals, sum, due } = snapshot()
         // 처음 값이 정해진 줄에 본 값을 적어 둔다 (표가 바뀌면 「값 바뀜」으로 알려 주려고)
         useSeen(lines, vals, area)
-        if (lines.length === 0) return <Empty title="버릴 물건 없음" sub="찾기에서 물건을 담으면 합계 표시" action={<Btn kind="pri" sm to="/discard">찾기</Btn>} />
-        const allDone = lines.every(isFinished)
+        if (lines.length === 0)
+          return (
+            <>
+              <Empty title="버릴 물건 없음" sub="물건을 담으면 신고와 내놓은 것을 여기서 표시" action={<Btn kind="pri" to="/discard">물건 찾기</Btn>} />
+              {undo}
+            </>
+          )
+        const fin = lines.filter(isFinished).length
+        const allDone = fin === lines.length
         const changed = lines.filter((l, i) => changedFrom(l, vals[i], area) !== null).length
-        const noArea = vals.some((v) => v.kind === 'unknown' && v.reason === 'noarea')
-        const noData = vals.some((v) => v.kind === 'unknown' && v.reason === 'nodata')
-        const noSpec = vals.some((v) => v.kind === 'unknown' && v.reason === 'nospec')
+        const has = (r: string) => vals.some((v) => v.kind === 'unknown' && v.reason === r)
+        const askArea = has('noarea') && hasFeeTables()
         const text = listText(lines, vals, sum, lk.status === 'ok' ? lk.data.asOf : undefined)
         const groups: [string, (l: Line) => boolean][] = [
           ['무료 수거', (l) => l.road === 'free'],
@@ -632,22 +706,24 @@ function ListScreen() {
         ]
         return (
           <>
-            <DueNote open={open} />
+            {!allDone && <DueNote open={open} />}
             {changed > 0 && (
               <Callout style={{ marginBottom: 12 }}>
-                <b>표가 바뀌어 값이 달라진 줄 {changed}개</b>
-                <div className="t2">열 때마다 지금 표로 다시 계산</div>
+                <div className="tx">
+                  <b>표가 바뀌어 값이 달라진 물건 {changed}가지</b>
+                  <div className="t2">열 때마다 지금 표로 다시 계산</div>
+                </div>
               </Callout>
             )}
-            <SumHero sum={sum} done={allDone} text={text} />
-            {sum.unknown > 0 && !allDone && (
+            <SumHero sum={sum} lines={lines} text={text} />
+            {!allDone && (askArea || (sum.hasTotal && sum.unknown > 0) || has('nospec')) && (
               <Callout style={{ marginTop: 12 }}>
                 <div className="row-in">
                   <div className="tx">
-                    <b>값 모르는 물건 {sum.unknown}개 제외</b>
-                    <div className="t2">{noArea ? '동네 고르면 값 채움' : noSpec && !noData ? '줄에서 규격을 고르면 값 채움' : '우리 구 자료 없음, 구청 안내 확인'}</div>
+                    <b>합계에서 빠진 물건 {sum.unknown}개</b>
+                    <div className="t2">{askArea ? '동네 고르면 값 채움' : has('nospec') ? '규격을 고르면 값 채움' : '우리 구 표에 없는 물건'}</div>
                   </div>
-                  {noArea && <Btn kind="pri" sm onClick={() => open({ t: 'area' })}>동네 고르기</Btn>}
+                  {askArea && <Btn kind="pri" sm onClick={() => open({ t: 'area' })}>동네 고르기</Btn>}
                 </div>
               </Callout>
             )}
@@ -659,17 +735,23 @@ function ListScreen() {
                   <div className="grp">
                     {label} <i>{idx.reduce((n, i) => n + lines[i].qty, 0)}개</i>
                   </div>
-                  <div className="tl">{idx.map((i) => <LineRow key={lines[i].id} l={lines[i]} v={vals[i]} area={area} open={open} />)}</div>
+                  <div className="tl">
+                    {idx.map((i) => <LineRow key={lines[i].id} l={lines[i]} v={vals[i]} area={area} open={open} onRemove={() => drop((x) => x.id === lines[i].id)} />)}
+                  </div>
+                  {label === '대형폐기물' && !allDone && (
+                    <div className="tl" style={{ marginTop: 8 }}>
+                      <RegionRow area={area} sub={has('nodata') || has('noarea') ? '수수료와 신고 방법' : '신고 방법'} />
+                    </div>
+                  )}
                 </div>
               )
             })}
-            {!allDone && <Src>줄을 밀어서 빼기</Src>}
-            {!due && (
-              <div style={{ marginTop: 14 }}>
-                <Act q onClick={() => open({ t: 'due' })}>이사 전 기한 넣기</Act>
-              </div>
-            )}
-            {table && null}
+            <div className="ds-end">
+              <Btn sm to="/discard">물건 더 담기</Btn>
+              {!due && !allDone && <Btn sm onClick={() => open({ t: 'due' })}>기한 넣기</Btn>}
+              {fin > 0 && <Btn sm onClick={() => drop(isFinished)}>끝난 물건 빼기</Btn>}
+            </div>
+            {undo}
           </>
         )
       }}

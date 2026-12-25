@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { areaKey, dayLookup, feeLookup, rowsFor, sidoShort, tableOnlyNames, type DayTable, type FeeTable } from './adapter'
-import { ITEMS, itemById, primaryRoad } from './data'
+import { areaKey, dayLookup, feeLookup, regionUrl, rowsFor, sidoShort, tableOnlyNames, type DayTable, type FeeTable } from './adapter'
+import { ITEMS, itemById, ownItem, primaryRoad } from './data'
 import {
+  areaFromInput, clampQty, dueText, exactHit, itemRoads, leftText, matchedAlias, restoreLines,
   ACT_LABEL, actsFor, addLine, areaFromAddress, changedFrom, dueDays, effectiveDue, isFinished, lineValue, listText, newLine, normalizeArea, normalizeDue, normalizeLines, normalizeRecent, pushRecent, searchItems, searchTable, sumText, summarize, won,
   type Line,
 } from './logic'
@@ -207,5 +208,85 @@ describe('글로 복사', () => {
     const lines = [mk()]
     const vals = [lineValue(lines[0], null, null)]
     expect(listText(lines, vals, summarize(lines, vals))).toBe('소파 · 1개 · 값 모름\n합계 값 모름 (운반비 별도)')
+  })
+})
+
+describe('사전 품목', () => {
+  it('IA 결정: 모두 40개, 뺀 물건(가스통 · 소화기 · 약 · 아이스팩)은 없음', () => {
+    expect(ITEMS).toHaveLength(40)
+    for (const q of ['가스통', '소화기', '의약품', '아이스팩']) expect(searchItems(q)).toEqual([])
+  })
+  it('새로 넣은 품목은 직접 연 쪽 주소와 확인일을 갖는다', () => {
+    const fresh = ITEMS.filter((i) => i.src)
+    expect(fresh.length).toBeGreaterThanOrEqual(15)
+    for (const i of fresh) expect(i.src).toMatchObject({ href: expect.stringMatching(/^https:\/\/www\.wasteguide\.or\.kr\/.*niIdx=\d+$/), at: '2026-12-25' })
+  })
+  it('맨 앞 길은 안내 첫 줄과 같음 (깨진 유리는 재활용이 아니라 종량제)', () => {
+    expect(primaryRoad(itemById('broken-glass')!)).toBe('bag')
+    expect(primaryRoad(itemById('cup-noodle')!)).toBe('bag')
+    expect(primaryRoad(itemById('bedding')!)).toBe('bag')
+    expect(primaryRoad(itemById('rice-cooker')!)).toBe('box')
+    expect(primaryRoad(ownItem('우주선'))).toBe('other')
+  })
+  it('별칭 · 띄어쓰기로 찾음', () => {
+    expect(searchItems('여행 가방')[0].name).toBe('캐리어')
+    expect(searchItems('led전구')[0].name).toBe('형광등')
+    expect(searchItems('솜 이불')[0].name).toBe('이불 · 베개')
+    expect(searchItems('낡은 소파').map((i) => i.name)).toEqual(['소파'])
+    expect(matchedAlias('밥통', itemById('rice-cooker')!)).toBe('밥통')
+    expect(matchedAlias('소파', itemById('sofa')!)).toBeNull()
+    expect(exactHit('쇼 파')).toBe(true)
+    expect(exactHit('낡은 소파')).toBe(false)
+  })
+  it('한 글자 별칭은 긴 낱말 속에서 걸리지 않음', () => {
+    expect(searchItems('꽃병')).toEqual([])
+    expect(searchItems('병').map((i) => i.name)).toContain('깨진 유리')
+  })
+})
+
+describe('직접 적은 물건 · 고치기', () => {
+  it('길을 모르면 확인 전, 조례 기준으로 단정하지 않음', () => {
+    expect(lineValue(mk({ itemId: '', name: '우주선', road: 'other' }), null, null)).toEqual({ kind: 'tag', tag: '확인 전' })
+    expect(lineValue(mk({ itemId: 'ceramic', name: '사기 · 도자기', road: 'other' }), null, null)).toEqual({ kind: 'tag', tag: '조례 기준' })
+  })
+  it('고를 수 있는 길', () => {
+    expect(itemRoads('fridge')).toEqual(['free', 'large'])
+    expect(itemRoads('sofa')).toEqual(['large'])
+    expect(itemRoads('sofa', 'bag')).toEqual(['large', 'bag'])
+    expect(itemRoads('')).toHaveLength(6)
+  })
+  it('개수는 1~99', () => {
+    expect([clampQty(''), clampQty('0'), clampQty('-3'), clampQty('2.7'), clampQty('99999')]).toEqual([1, 1, 1, 2, 99])
+    expect(addLine([mk({ qty: 98 })], mk({ id: 'b', qty: 5 }))[0].qty).toBe(99)
+  })
+  it('이미 처리한 줄에는 새로 담은 것을 섞지 않음', () => {
+    expect(addLine([mk({ done: { report: true, out: true } })], mk({ id: 'b' }))).toHaveLength(2)
+  })
+  it('뺀 줄은 있던 자리로, 두 번 되돌려도 하나', () => {
+    const [a, b, c] = ['a', 'b', 'c'].map((id) => mk({ id }))
+    const back = restoreLines([b], [{ at: 0, line: a }, { at: 2, line: c }])
+    expect(back.map((l) => l.id)).toEqual(['a', 'b', 'c'])
+    expect(restoreLines(back, [{ at: 0, line: a }])).toHaveLength(3)
+  })
+  it('남은 일 글', () => {
+    expect(leftText([mk({ done: { report: true } }), mk({ road: 'free' })])).toBe('예약 1 · 내놓음 2')
+  })
+})
+
+describe('동네 고르기 · 구청 안내', () => {
+  it('시군구 꼴만 받음', () => {
+    expect(areaFromInput('서울', ' 강남구 ')).toEqual({ sido: '서울', sigungu: '강남구' })
+    expect(areaFromInput('경기', '수원시 영통구')).toEqual({ sido: '경기', sigungu: '수원시' })
+    expect(areaFromInput('서울', '아무말')).toBeNull()
+    expect(areaFromInput('', '강남구')).toBeNull()
+    expect(areaFromInput('세종', '')).toEqual({ sido: '세종', sigungu: '세종시' })
+  })
+  it('시도를 알면 그 자리로', () => {
+    expect(regionUrl({ sido: '서울특별시' })).toMatch(/#city01$/)
+    expect(regionUrl({ sido: '제주' })).toMatch(/#city17$/)
+    expect(regionUrl(null)).not.toContain('#')
+  })
+  it('기한 글', () => {
+    expect([dueText(5, true), dueText(0, true), dueText(-2, false)]).toEqual(['이사 D-5', '이사 오늘', '기한 2일 지남'])
   })
 })

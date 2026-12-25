@@ -45,3 +45,15 @@ describe('searchCatalog', () => {
     expect(hit?.choices).toBeUndefined()
   })
 })
+
+describe('치는 도중', () => {
+  it('한 글자는 하나로 단정하지 않고 후보를 보인다. 꼭 맞는 품목이 앞', () => {
+    const r = searchCatalog('물')
+    expect(r?.category.id).toBe('water')
+    expect(r?.choices?.map((c) => c.id)).toContain('wipes')
+  })
+  it('마지막 낱자는 떼고 찾는다', () => {
+    expect(searchCatalog('샴푸ㅅ')?.category.id).toBe('shampoo')
+    expect(searchCatalog('ㅅ')).toBeNull()
+  })
+})

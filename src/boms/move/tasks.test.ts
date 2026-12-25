@@ -14,7 +14,7 @@ describe('날짜 셈', () => {
     expect(dday(-3)).toBe('D+3')
   })
   it('짧은 날짜', () => {
-    expect(shortDate('2026-12-08')).toBe('12.8')
+    expect(shortDate('2026-12-08')).toBe('12월 8일')
   })
 })
 

@@ -1,7 +1,7 @@
 // 버리기 순수 규칙: 검색 · 값 계산 · 합계 · 기한 · 저장값 정리. 화면과 저장소 없이 테스트한다
 import { daysBetween, type DateStr } from '../../lib/services'
-import { ITEMS, ROAD_TAG, itemById, primaryRoad, type Item, type RoadKind } from './data'
-import { areaKey, norm, rowsFor, tableOnlyNames, type Area, type FeeTable } from './adapter'
+import { ITEMS, ROAD_TAG, itemById, type Item, type RoadKind } from './data'
+import { SIDO_LIST, areaKey, norm, rowsFor, tableOnlyNames, type Area, type FeeTable } from './adapter'
 
 /* ---------- 동네 ---------- */
 
@@ -19,6 +19,14 @@ export function areaFromAddress(address: string): Area | null {
   const t = address.trim().split(/\s+/)
   if (t.length < 2 || !SIDO_WORD.test(t[0]) || !/[가-힣]+(시|군|구)$/.test(t[1])) return null
   return { sido: t[0], sigungu: t[1] }
+}
+
+/** 동네 고르기 입력 -> 동네. 시군구 꼴이 아니면 null. 「수원시 영통구」는 수원시로 (수수료 · 안내가 시 단위) */
+export function areaFromInput(sido: string, sigungu: string): Area | null {
+  if (!SIDO_LIST.includes(sido)) return null
+  if (sido === '세종') return { sido, sigungu: '세종시' }
+  const t = sigungu.trim().split(/\s+/)[0]
+  return /^[가-힣]+(시|군|구)$/.test(t) ? { sido, sigungu: t } : null
 }
 
 export const areaLabel = (a: Pick<Area, 'sido' | 'sigungu'>): string => `${a.sido} ${a.sigungu}`
@@ -40,7 +48,7 @@ export function searchItems(q: string, items: Item[] = ITEMS): Item[] {
     const names = [i.name, ...i.aliases].map(norm)
     if (names.includes(n)) return 0
     if (names.some((x) => x.startsWith(n))) return 1
-    if (names.some((x) => x.includes(n) || n.includes(x))) return 2
+    if (names.some((x) => x.includes(n) || (x.length > 1 && n.includes(x)))) return 2
     return 3
   }
   return items
@@ -49,6 +57,15 @@ export function searchItems(q: string, items: Item[] = ITEMS): Item[] {
     .sort((a, b) => a.r - b.r || a.k - b.k)
     .map((x) => x.i)
 }
+
+/** 이름이 아니라 별칭에 걸렸으면 그 별칭 (「LED」 -> 형광등 카드에 「LED 전구」 표시) */
+export function matchedAlias(q: string, i: Pick<Item, 'name' | 'aliases'>): string | null {
+  const n = norm(q)
+  if (!n || norm(i.name).includes(n)) return null
+  return i.aliases.find((a) => norm(a) === n) ?? i.aliases.find((a) => norm(a).includes(n)) ?? null
+}
+/** 이름이나 별칭이 입력과 똑같은 물건이 있나 */
+export const exactHit = (q: string, items: Item[] = ITEMS): boolean => items.some((i) => itemNames(i).some((x) => norm(x) === norm(q)))
 
 /** 우리 구 표에만 있는 이름 중 입력과 겹치는 것 */
 export function searchTable(q: string, table: FeeTable | null, items: Item[] = ITEMS): string[] {
@@ -120,6 +137,8 @@ export const pushRecent = (list: string[], id: string): string[] => [id, ...list
 /** 줄 한 줄에서 누를 수 있는 처리 칸 (무료는 예약, 대형폐기물은 신고, 모두 내놓음) */
 export type ActKey = 'report' | 'reserve' | 'out'
 export const ACT_LABEL: Record<ActKey, string> = { report: '신고', reserve: '예약', out: '내놓음' }
+/** 처리 단추 글. 누르면 신고가 되는 줄 알지 않게, 한 일을 적는 말로 */
+export const MARK_LABEL: Record<ActKey, string> = { report: '신고함', reserve: '예약함', out: '내놓음' }
 export function actsFor(road: RoadKind): ActKey[] {
   return road === 'free' ? ['reserve', 'out'] : road === 'large' ? ['report', 'out'] : ['out']
 }
@@ -137,10 +156,14 @@ export type LineValue =
   | { kind: 'amount'; each: number; total: number; spec: string }
   | { kind: 'unknown'; reason: 'noarea' | 'nodata' | 'nospec' }
 
+/** 직접 적은 물건인데 버리는 길을 아직 모름 */
+export const isUnsure = (l: Pick<Line, 'itemId' | 'road'>): boolean => l.itemId === '' && l.road === 'other'
+export const roadTag = (l: Pick<Line, 'itemId' | 'road'>): string => (isUnsure(l) ? '확인 전' : ROAD_TAG[l.road])
+
 /** 줄의 값. 값은 저장하지 않고 지금 표로 계산한다 (대형폐기물만 값이 있다) */
 export function lineValue(line: Line, area: Area | null, table: FeeTable | null): LineValue {
   if (line.road === 'free') return { kind: 'free' }
-  if (line.road !== 'large') return { kind: 'tag', tag: ROAD_TAG[line.road] }
+  if (line.road !== 'large') return { kind: 'tag', tag: roadTag(line) }
   if (!area) return { kind: 'unknown', reason: 'noarea' }
   if (!table) return { kind: 'unknown', reason: 'nodata' }
   const rows = rowsFor(table, lineNames(line))
@@ -182,11 +205,33 @@ export function summarize(lines: Line[], vals: LineValue[]): Summary {
 export const won = (n: number): string => `${n.toLocaleString('ko-KR')}원`
 export const sumText = (s: Summary): string => (s.hasTotal ? won(s.total) : '값 모름')
 
-/** 담기: 같은 물건 · 같은 규격은 개수를 합친다 */
+export const QTY_MAX = 99
+/** 개수 칸 글자를 1~99 정수로 */
+export const clampQty = (v: string | number): number => Math.min(QTY_MAX, Math.max(1, Math.floor(Number(v)) || 1))
+export const NAME_MAX = 30
+
+/** 담기: 같은 물건 · 같은 규격은 개수를 합친다. 이미 신고했거나 내놓은 줄에는 섞지 않는다 */
 export function addLine(lines: Line[], add: Line): Line[] {
-  const i = lines.findIndex((l) => l.name === add.name && l.road === add.road && l.spec === add.spec && l.itemId === add.itemId)
+  const fresh = (l: Line) => !l.done.report && !l.done.reserve && !l.done.out
+  const i = lines.findIndex((l) => l.name === add.name && l.road === add.road && l.spec === add.spec && l.itemId === add.itemId && fresh(l))
   if (i < 0) return [...lines, add]
-  return lines.map((l, k) => (k === i ? { ...l, qty: l.qty + add.qty } : l))
+  return lines.map((l, k) => (k === i ? { ...l, qty: clampQty(l.qty + add.qty) } : l))
+}
+
+/** 뺀 줄을 있던 자리에 되돌린다 */
+export function restoreLines(lines: Line[], gone: { at: number; line: Line }[]): Line[] {
+  const out = [...lines]
+  for (const g of [...gone].sort((a, b) => a.at - b.at)) if (!out.some((l) => l.id === g.line.id)) out.splice(g.at, 0, g.line)
+  return out
+}
+
+/** 남은 처리 수 (「신고 2 · 내놓음 3」) */
+export function leftText(lines: Line[]): string {
+  return (['reserve', 'report', 'out'] as ActKey[])
+    .map((a) => ({ a, n: lines.filter((l) => actsFor(l.road).includes(a) && !l.done[a]).length }))
+    .filter((x) => x.n > 0)
+    .map((x) => `${ACT_LABEL[x.a]} ${x.n}`)
+    .join(' · ')
 }
 
 export const lineGroup = (r: RoadKind): 'free' | 'large' | 'etc' => (r === 'free' ? 'free' : r === 'large' ? 'large' : 'etc')
@@ -207,7 +252,12 @@ export function newLine(p: { itemId: string; name: string; road: RoadKind; spec:
   }
 }
 
-export const itemRoad = (it: Item | null): RoadKind => (it ? primaryRoad(it) : 'large')
+/** 담을 때 고를 수 있는 길. 직접 적은 물건은 전부, 사전 물건은 안내에 적은 길(지금 줄의 길 포함) */
+export function itemRoads(itemId: string, now?: RoadKind): RoadKind[] {
+  const it = itemById(itemId)
+  const list: RoadKind[] = it ? it.roads.map((r) => r.kind) : ['other', 'large', 'free', 'box', 'rec', 'bag']
+  return [...new Set(now ? [...list, now] : list)]
+}
 
 /* ---------- 기한 ---------- */
 
@@ -231,6 +281,11 @@ export function effectiveDue(d: DueState, moveDate: string): DateStr | null {
 
 /** 기한까지 남은 날 (지났으면 음수) */
 export const dueDays = (due: DateStr, today: DateStr): number => daysBetween(today, due)
+
+export const dueText = (d: number, follow: boolean): string => {
+  const w = follow ? '이사' : '기한'
+  return d > 0 ? `${w} D-${d}` : d === 0 ? `${w} 오늘` : `${w} ${-d}일 지남`
+}
 
 /* ---------- 글로 복사 ---------- */
 

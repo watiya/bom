@@ -1,7 +1,7 @@
 // 봄 모듈이 가져다 쓰는 공유 조각. 2단계에서 봄 폴더 안 화면은 이것과 src/ui 만 부르면 된다
 import { useEffect, type ReactNode } from 'react'
 import { navigate } from '../router'
-import { Btn, Dot, Empty, Screen, SubHeader, Tab } from '../ui'
+import { Btn, Dot, Empty, Screen, SubHeader, Tab, pressKey } from '../ui'
 import { SERVICES, enable, tabIds, todayStr, touch, type ServiceId } from '../lib/services'
 import { getServices, setServices, useServices } from '../lib/store'
 import type { BomModule } from './types'
@@ -27,14 +27,19 @@ export function BomFrame({ bom, title, back = '메인', backTo, right, noTab, ch
 export function OffEntry({ bom, children, to }: { bom: ServiceId; children?: ReactNode; to?: string }) {
   const s = useServices()
   const on = !s.off.includes(bom)
+  const go = () => {
+    if (!on) setServices(enable(getServices(), bom))
+    navigate(to ?? SERVICES[bom].path)
+  }
   return (
     <div
       className="off-l"
       role="link"
+      tabIndex={0}
+      onKeyDown={pressKey(go)}
       onClick={(e) => {
         e.stopPropagation()
-        if (!on) setServices(enable(getServices(), bom))
-        navigate(to ?? SERVICES[bom].path)
+        go()
       }}
     >
       <Dot bom={bom} off={!on} />

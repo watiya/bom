@@ -1,10 +1,11 @@
 // SL-PPL 같이 사는 사람: 처음 이름 적기 · 나중에 고치기(숨기기 · 계좌 메모 · 기본 나누는 법)
+import { enc } from '../../lib/text'
 import { useEffect, useState } from 'react'
 import { Act, Btn, Callout, Field, Icon, Src } from '../../ui'
 import { navigate } from '../../router'
 import { BomFrame } from '../shared'
 import { MAX_PEOPLE, MIN_PEOPLE, type DefaultMode, type House, type Person } from './calc'
-import { loadFixed, personId, saveHouse } from './store'
+import { MAX_ALL, loadFixed, personId, personUsed, saveHouse } from './store'
 import { Who, useSplit } from './parts'
 import { todayStr } from '../../lib/services'
 
@@ -37,7 +38,11 @@ function First() {
   const filled = names.map((n, i) => ({ n: n.trim(), i })).filter((x) => x.n)
   const total = filled.reduce((a, x) => a + ratioNum(ratio[x.i] ?? '1'), 0)
   const ratioOk = mode === 'equal' || filled.every((x) => ratioNum(ratio[x.i] ?? '1') >= 1)
-  const ok = filled.length >= MIN_PEOPLE && ratioOk
+  const clash = new Set(filled.map((x) => x.n)).size < filled.length
+  const ok = filled.length >= MIN_PEOPLE && ratioOk && !clash
+  // 장보기에서 적으러 왔다가 사람부터 정하게 된 경우, 끝나면 그 시트로 이어 간다
+  const incoming = new URLSearchParams(window.location.search).get('add')
+  const next = incoming ? `/split/ex?add=${enc(incoming)}` : null
   const add = () => {
     if (names.length >= MAX_PEOPLE) return
     setNames([...names, ''])
@@ -55,12 +60,12 @@ function First() {
   const start = () => {
     if (!ok) return
     saveHouse(make(filled))
-    navigate(loadFixed().length ? '/split' : '/split/fix', true)
+    navigate(next ?? (loadFixed().length ? '/split' : '/split/fix'), true)
   }
   const skip = () => {
     // 이름 없이 건너뛰면 「나」 한 사람으로 시작. 나중에 사람 · 나누는 법에서 더한다
     saveHouse(make([{ n: filled[0]?.n ?? '나', i: 0 }]))
-    navigate('/split', true)
+    navigate(next ?? '/split', true)
   }
   return (
     <>
@@ -99,14 +104,16 @@ function First() {
           </div>
         </div>
       )}
+      {clash && <Src>같은 이름 있음. 구분되게 고치기</Src>}
       <div style={{ marginTop: 22 }}>
         <Btn kind="pri" block dis={!ok} onClick={start}>
           시작
         </Btn>
       </div>
-      <button type="button" className="linkbtn" style={{ width: '100%', background: 'none', border: 0 }} onClick={skip}>
+      <button type="button" className="linkbtn" onClick={skip}>
         건너뛰기
       </button>
+      <p className="src" style={{ textAlign: 'center' }}>혼자 적기 시작. 사람은 나중에 추가</p>
     </>
   )
 }
@@ -115,22 +122,47 @@ function First() {
 function Edit({ house }: { house: House }) {
   const [draft, setDraft] = useState<House>(house)
   const act = draft.people.filter((p) => !p.hidden)
-  const valid = draft.people.every((p) => p.name.trim()) && (draft.mode === 'equal' || act.every((p) => (draft.ratio[p.id] ?? 1) >= 1))
+  // 덜 적은 칸이 있어도 나머지는 저장한다: 이름 없는 새 사람은 빼고, 비었거나 겹친 이름 · 0 인 몫은 앞서 저장한 값으로
+  const names = draft.people.map((p) => p.name.trim())
+  const badRatio = (p: Person) => draft.mode === 'ratio' && !p.hidden && (draft.ratio[p.id] ?? 1) < 1
+  const [first] = useState(house)
+  const [saved, setSaved] = useState(house)
+  const savedName = (id: string) => saved.people.find((p) => p.id === id)?.name
+  // 겹치면 나중에 고친 쪽만 막는다
+  const badName = (i: number) => !names[i] || (savedName(draft.people[i].id) !== names[i] && names.some((n, k) => k !== i && n === names[i]))
   useEffect(() => {
-    if (valid) saveHouse({ ...draft, people: draft.people.map((p) => ({ ...p, name: p.name.trim() })) })
-  }, [draft, valid])
+    // 글자를 치는 중간 값(「수아」의 「수」)이 남지 않게, 화면을 열 때 이름으로 돌아간다
+    const old = (id: string) => {
+      const n = first.people.find((p) => p.id === id)?.name
+      return n && names.includes(n) ? savedName(id) : n
+    }
+    const next: House = {
+      ...draft,
+      people: draft.people.flatMap((p, i) => {
+        const name = badName(i) ? old(p.id) : names[i]
+        return name ? [{ ...p, name }] : []
+      }),
+      ratio: Object.fromEntries(Object.entries(draft.ratio).map(([id, n]) => [id, n >= 1 ? n : saved.ratio[id] ?? 1])),
+    }
+    if (JSON.stringify(next) === JSON.stringify(saved)) return
+    setSaved(next)
+    saveHouse(next)
+  }, [draft])
+  const warn = draft.people.some((_, i) => names[i] && badName(i)) ? '같은 이름 있음. 구분되게 고쳐야 저장' : draft.people.some((_, i) => !names[i]) ? '이름을 적어야 저장' : act.some(badRatio) ? '몫은 1 이상이어야 저장' : ''
+  const many = act.length > 1
   const set = (id: string, patch: Partial<Person>) => setDraft((d) => ({ ...d, people: d.people.map((p) => (p.id === id ? { ...p, ...patch } : p)) }))
   const total = act.reduce((a, p) => a + (draft.ratio[p.id] ?? 1), 0)
   return (
     <>
       <div className="tl" style={{ marginTop: 6 }}>
         {draft.people.map((p, i) => (
-          <div key={p.id} className={`lr pr${p.hidden ? ' dim' : ''}`}>
+          <div key={p.id} className={`lr pr${p.hidden ? ' off' : ''}`}>
             <Who name={p.name} me={i === 0} />
             <div className="tx">
               <div className="t1">
-                <input className="nm" aria-label="이름" value={p.name} maxLength={10} onChange={(e) => set(p.id, { name: e.target.value })} style={{ width: i === 0 ? `${Math.max(1, [...p.name].length) * 1.1 + 0.3}em` : '100%' }} />
+                <input className="nm" aria-label="이름" value={p.name} maxLength={10} onChange={(e) => set(p.id, { name: e.target.value })} placeholder="이름" autoFocus={i > 0 && !p.name && !saved.people.some((q) => q.id === p.id)} style={{ width: i === 0 || p.hidden ? `${Math.max(1, [...p.name].length) * 1.1 + 0.3}em` : '100%' }} />
                 {i === 0 && <span className="tag pt" style={{ marginLeft: 6 }}>나</span>}
+                {p.hidden && <span className="tag" style={{ marginLeft: 6 }}>숨김</span>}
               </div>
               <input className="memo" aria-label={`${p.name} 계좌 메모`} placeholder="받을 계좌 메모, 선택" value={p.memo ?? ''} onChange={(e) => set(p.id, { memo: e.target.value })} />
             </div>
@@ -144,19 +176,25 @@ function Edit({ house }: { house: House }) {
                 onChange={(e) => setDraft((d) => ({ ...d, ratio: { ...d.ratio, [p.id]: ratioNum(e.target.value.replace(/\D/g, '').slice(0, 3)) } }))}
               />
             )}
-            {i > 0 && (
-              <Act q onClick={() => set(p.id, { hidden: !p.hidden })}>
-                {p.hidden ? '다시 보이기' : '숨기기'}
-              </Act>
-            )}
+            {i > 0 &&
+              (personUsed(p.id) ? (
+                (!p.hidden || act.length < MAX_PEOPLE) && (
+                  <Act q onClick={() => set(p.id, { hidden: !p.hidden })}>
+                    {p.hidden ? '다시 보이기' : '숨기기'}
+                  </Act>
+                )
+              ) : (
+                <Act q onClick={() => setDraft((d) => ({ ...d, people: d.people.filter((q) => q.id !== p.id) }))}>지우기</Act>
+              ))}
           </div>
         ))}
       </div>
+      {warn && <Src><b>{warn}</b></Src>}
       <Src>기록 있는 사람은 지우지 않고 숨기기만. 계좌 메모는 이 기기에만, 링크에는 안 담김</Src>
-      {act.length < MAX_PEOPLE && (
+      {act.length < MAX_PEOPLE && draft.people.length < MAX_ALL && (
         <button
           type="button"
-          className="btn block"
+          className={`btn block${many ? '' : ' pri'}`}
           style={{ marginTop: 12 }}
           onClick={() => setDraft((d) => ({ ...d, people: [...d.people, { id: personId(d.people), name: '' }] }))}
         >
@@ -178,8 +216,9 @@ function Edit({ house }: { house: House }) {
           </div>
         </div>
       )}
+      <Src>바꾼 나누는 법과 사람은 새로 적는 돈부터. 이미 적은 돈의 몫은 그대로</Src>
       <Callout style={{ marginTop: 14 }}>
-        <b>끝수</b>는 낸 사람 몫에 붙임
+        1원 단위로 남는 돈은 낸 사람 몫에 붙임
       </Callout>
       <Src>이 기기에만 저장. 다른 사람은 링크로 보기</Src>
     </>

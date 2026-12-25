@@ -1,10 +1,11 @@
 // CR-ITD 물건 상세 (상태: 기본 · 주기 없음 · 렌털)
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { BomFrame } from '../shared'
-import { Btn, Dialog, Empty, Field, Src, Toggle } from '../../ui'
-import { Link, navigate } from '../../router'
+import { Btn, Dialog, Empty, Field, Input, Src, Toggle } from '../../ui'
+import { Link, finish } from '../../router'
 import { daysBetween, todayStr } from '../../lib/services'
-import { LEADS, LEAD_LABEL, UNIT_LABEL, fmtDate, leftLabel, nextDue, effectiveDue, type Cycle, type Item, type Unit } from './model'
+import { NAME_MAX, isDate } from './data'
+import { monthsLabel, LEADS, LEAD_LABEL, UNIT_LABEL, fmtDate, leftLabel, nextDue, effectiveDue, type Cycle, type Item, type Unit } from './model'
 import { CHECKED, MAKER_LABEL, presetCycle, presetOf, type Preset } from './presets'
 import { careActions, useItems, useLog } from './store'
 import { getPhoto, putPhoto, delPhoto, shrink } from './photo'
@@ -14,7 +15,7 @@ import './care.css'
 const Chips = <T extends string | number>({ items, on, onPick }: { items: { id: T; label: string }[]; on: T | null; onPick: (id: T) => void }) => (
   <div className="opts">
     {items.map((o) => (
-      <button key={o.id} type="button" className={`pill sm${o.id === on ? ' on' : ''}`} onClick={() => onPick(o.id)}>
+      <button key={o.id} type="button" className={`pill sm${o.id === on ? ' on' : ''}`} aria-pressed={o.id === on} onClick={() => onPick(o.id)}>
         {o.label}
       </button>
     ))}
@@ -40,8 +41,13 @@ function CycleEdit({ it, p, rental }: { it: Item; p?: Preset; rental: boolean })
   }, [it.cycle?.n, it.cycle?.unit]) // eslint-disable-line react-hooks/exhaustive-deps
   const commit = (n: string, u: Unit) => {
     const v = Math.floor(Number(n))
-    if (v > 0) careActions.patch(it.id, { cycle: { n: v, unit: u } as Cycle, due: undefined })
+    // 한 번짜리 날짜(due)는 남겨 둔다. 주기를 다시 비우면 그 날짜로 돌아온다
+    if (v > 0) careActions.patch(it.id, { cycle: { n: v, unit: u } as Cycle })
+    else if (it.cycle) careActions.patch(it.id, { cycle: null })
   }
+  const box = useRef<HTMLInputElement>(null)
+  const today = todayStr()
+  const once = !it.cycle && !p
   const makers = p?.makers
   const label = rental ? '방문 주기' : '주기'
   const srcs = (p?.sources ?? []).filter((s) => !s.makers || (it.maker && s.makers.includes(it.maker)))
@@ -61,16 +67,18 @@ function CycleEdit({ it, p, rental }: { it: Item; p?: Preset; rental: boolean })
             />
           </Field>
         )}
-        <Field label={label}>
+        <div className="field">
+          {makers && <label>{label}</label>}
           <div className="num">
             <input
+              ref={box}
               className="inp val"
               inputMode="numeric"
               aria-label={label}
               placeholder="주기 없음"
               value={num}
               onChange={(e) => {
-                const v = e.target.value.replace(/[^\d]/g, '')
+                const v = e.target.value.replace(/[^\d]/g, '').slice(0, 3)
                 setNum(v)
                 commit(v, unit)
               }}
@@ -81,6 +89,7 @@ function CycleEdit({ it, p, rental }: { it: Item; p?: Preset; rental: boolean })
                   key={o.id}
                   type="button"
                   className={`pill sm${o.id === unit ? ' on' : ''}`}
+                  aria-pressed={o.id === unit}
                   onClick={() => {
                     setUnit(o.id)
                     commit(num, o.id)
@@ -91,12 +100,17 @@ function CycleEdit({ it, p, rental }: { it: Item; p?: Preset; rental: boolean })
               ))}
             </div>
           </div>
-        </Field>
+        </div>
         {!it.cycle && p?.noCycleNote && <p className="note" style={{ margin: '10px 0 12px' }}>{p.noCycleNote}</p>}
-        {!it.cycle && (
-          <Btn kind="pri" block dis={!(Number(num) > 0)} onClick={() => commit(num, unit)}>
+        {!it.cycle && p && (
+          <Btn kind="pri" block onClick={() => box.current?.focus()}>
             주기 직접 정하기
           </Btn>
+        )}
+        {once ? (
+          <DateField label="날짜" value={it.due ?? ''} hint={it.due ? '한 번만 할 일. 되풀이하려면 주기 넣기' : it.last ? '끝난 일. 다시 하려면 날짜나 주기 넣기' : '날짜나 주기를 넣으면 챙길 일에 오름'} onSave={(d) => careActions.patch(it.id, { due: d || undefined, snoozeUntil: undefined, undo: undefined })} />
+        ) : (
+          <DateField label="마지막으로 한 날" value={it.last} max={today} hint={it.last ? '' : '비워 두면 오늘 할 일로 보임'} onSave={(d) => careActions.patch(it.id, { last: d, snoozeUntil: undefined, undo: undefined })} />
         )}
         {srcs.length > 0 && (
           <Src>
@@ -115,6 +129,60 @@ function CycleEdit({ it, p, rental }: { it: Item; p?: Preset; rental: boolean })
   )
 }
 
+/** 날짜 칸. 맞는 날짜만 바로 저장하고, 해를 치는 중(0002년)이나 앞날은 저장하지 않는다 */
+function DateField({ label, value, max, hint, onSave }: { label: string; value: string; max?: string; hint: string; onSave: (d: string) => void }) {
+  const [v, setV] = useState(value)
+  useEffect(() => setV(value), [value])
+  const over = !!max && v > max
+  return (
+    <Field label={label}>
+      <Input
+        type="date"
+        label={label}
+        value={v}
+        onChange={(d) => {
+          setV(d)
+          if (d === '' || (isDate(d) && d >= '2000-01-01' && !(max && d > max))) onSave(d)
+        }}
+      />
+      {over ? <p className="src warn">오늘까지의 날짜만 넣을 수 있음</p> : hint && <p className="src">{hint}</p>}
+    </Field>
+  )
+}
+
+/** 이름 칸. 비우면 저장하지 않고, 나가면 전 이름으로 돌아온다 */
+function NameLine({ it }: { it: Item }) {
+  const [v, setV] = useState(it.name)
+  return (
+    <label className="lr">
+      <div className="tx">
+        <div className="t1">이름</div>
+      </div>
+      <input
+        value={v}
+        aria-label="이름"
+        maxLength={NAME_MAX}
+        onChange={(e) => {
+          setV(e.target.value)
+          if (e.target.value.trim()) careActions.patch(it.id, { name: e.target.value.trim() })
+        }}
+        onBlur={() => setV(it.name)}
+      />
+    </label>
+  )
+}
+
+/** 달 고르기 칩 열두 개 */
+const Months = ({ on, onPick }: { on: number[]; onPick: (m: number) => void }) => (
+  <div className="mon">
+    {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
+      <button key={m} type="button" className={`pill sm${on.includes(m) ? ' on' : ''}`} aria-pressed={on.includes(m)} onClick={() => onPick(m)}>
+        {m}월
+      </button>
+    ))}
+  </div>
+)
+
 export function Detail({ params }: { params: Record<string, string> }) {
   const items = useItems()
   const log = useLog()
@@ -123,6 +191,8 @@ export function Detail({ params }: { params: Record<string, string> }) {
   const [doing, setDoing] = useState(false)
   const [del, setDel] = useState(false)
   const [photo, setPhoto] = useState<string | null>(null)
+  const [photoVer, setPhotoVer] = useState(0)
+  const [photoErr, setPhotoErr] = useState('')
   useEffect(() => {
     if (!it?.hasPhoto) return setPhoto(null)
     let url: string | null = null
@@ -136,12 +206,12 @@ export function Detail({ params }: { params: Record<string, string> }) {
       dead = true
       if (url) URL.revokeObjectURL(url)
     }
-  }, [it?.id, it?.hasPhoto])
+  }, [it?.id, it?.hasPhoto, photoVer])
 
   if (!it)
     return (
       <BomFrame bom="care" title="물건" back="뒤로">
-        <Empty title="이 물건을 찾지 못함" action={<Btn to="/care/items">우리 집 물건</Btn>} />
+        <Empty title="이 물건을 찾지 못함" sub="지웠거나 다른 기기에 넣은 물건일 수 있음" action={<Btn kind="pri" to="/care/items">우리 집 물건 보기</Btn>} />
       </BomFrame>
     )
   const p = presetOf(it.preset)
@@ -155,20 +225,43 @@ export function Detail({ params }: { params: Record<string, string> }) {
     try {
       await putPhoto(it.id, await shrink(f))
       patch({ hasPhoto: true })
+      setPhotoErr('')
+      setPhotoVer((x) => x + 1)
     } catch {
-      // 저장이 안 되면 사진 없음으로 둔다
+      setPhotoErr('사진을 저장하지 못함. 다른 사진으로 다시 넣기')
     }
   }
   const monthsOn = !!it.months
+  const doneToday = it.undo?.date === today
+  const snoozed = it.on && !!it.snoozeUntil && it.snoozeUntil > today
+  const headline = !it.on ? '꺼 둠' : eff ? leftLabel(daysBetween(today, eff)) : p ? '주기 정하면 표시' : it.last ? '끝남' : '날짜 정하면 표시'
   return (
     <BomFrame bom="care" title={it.name} back="뒤로">
       <div className="hero cp">
-        {next && <div className="k">다음 때 {fmtDate(eff ?? next, today)}</div>}
-        <div className="t">{eff ? leftLabel(daysBetween(today, eff)) : '주기 정하면 표시'}</div>
+        {it.on && next && <div className="k">다음 때 {fmtDate(eff ?? next, today)}</div>}
+        <div className="t">{headline}</div>
         {it.last && <div className="s">마지막으로 한 날 {fmtDate(it.last, today)}</div>}
-        <button type="button" className="btn" onClick={() => setDoing(true)}>
-          {rental ? '방문 기록 남기기' : '했음'}
-        </button>
+        {snoozed && <div className="s">{fmtDate(it.snoozeUntil!, today)}까지 미룸</div>}
+        <div className="acts">
+          {!it.on ? (
+            <button type="button" className="btn" onClick={() => patch({ on: true })}>
+              다시 챙기기
+            </button>
+          ) : doneToday ? (
+            <button type="button" className="btn" onClick={() => careActions.undo(it.id)}>
+              오늘 한 것 되돌리기
+            </button>
+          ) : (
+            <button type="button" className="btn" onClick={() => setDoing(true)}>
+              {rental ? '방문 기록 남기기' : '했음'}
+            </button>
+          )}
+          {snoozed && (
+            <button type="button" className="btn" onClick={() => patch({ snoozeUntil: undefined })}>
+              미루기 풀기
+            </button>
+          )}
+        </div>
       </div>
 
       {p?.rentalOk && (
@@ -191,7 +284,7 @@ export function Detail({ params }: { params: Record<string, string> }) {
 
       {!rental && (
         <>
-          <Sec title="미리 볼 때" />
+          <Sec title="미리 알려 줄 때" />
           <div className="tl pad">
             <Chips items={LEADS.map((l) => ({ id: l, label: LEAD_LABEL[l] }))} on={it.lead} onPick={(l) => patch({ lead: l })} />
           </div>
@@ -199,39 +292,47 @@ export function Detail({ params }: { params: Record<string, string> }) {
       )}
 
       {p?.months && !rental && (
-        <div className="tl" style={{ marginTop: 12 }}>
+        <div className="tl after">
           <div className="lr">
             <div className="tx">
               <div className="t1">쓰는 철만</div>
               <div className="t2">
-                {p.months[0]}~{p.months[p.months.length - 1]}월 기본, 바꿀 수 있음
+                {monthsLabel(it.months ?? p.months)}
+                {monthsOn ? '에만 챙김' : '에만 챙기기'}
               </div>
             </div>
             <Toggle on={monthsOn} onChange={(v) => patch({ months: v ? [...p.months!] : undefined })} label="쓰는 철만" />
           </div>
           {monthsOn && (
-            <div className="mon" style={{ padding: '0 16px 14px' }}>
-              {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  className={`pill sm${it.months!.includes(m) ? ' on' : ''}`}
-                  onClick={() => {
-                    const cur = it.months!
-                    const nx = cur.includes(m) ? cur.filter((x) => x !== m) : [...cur, m].sort((a, b) => a - b)
-                    if (nx.length) patch({ months: nx })
-                  }}
-                >
-                  {m}월
-                </button>
-              ))}
-            </div>
+            <Months
+              on={it.months!}
+              onPick={(m) => {
+                const cur = it.months!
+                const nx = cur.includes(m) ? cur.filter((x) => x !== m) : [...cur, m].sort((a, b) => a - b)
+                if (nx.length) patch({ months: nx })
+              }}
+            />
           )}
+          {it.months?.length === 1 && <p className="src monsrc">한 달은 남아야 함. 모두 빼려면 위에서 끄기</p>}
+        </div>
+      )}
+
+      {p?.baseMonth && !rental && (
+        <div className="tl after">
+          <div className="lr">
+            <div className="tx">
+              <div className="t1">기준 달에 맞추기</div>
+              <div className="t2">{it.baseMonth ? `다음 때를 ${it.baseMonth}월 1일로 맞춤` : `난방 전인 ${p.baseMonth}월로 다음 때를 맞춤`}</div>
+            </div>
+            <Toggle on={!!it.baseMonth} onChange={(v) => patch({ baseMonth: v ? p.baseMonth : undefined })} label="기준 달에 맞추기" />
+          </div>
+          {it.baseMonth && <Months on={[it.baseMonth]} onPick={(m) => patch({ baseMonth: m })} />}
         </div>
       )}
 
       <Sec title="물건 정보" />
       <div className="tl">
+        <NameLine key={it.id} it={it} />
         <label className="lr">
           <div className="tx">
             <div className="t1">모델명</div>
@@ -244,20 +345,33 @@ export function Detail({ params }: { params: Record<string, string> }) {
           </div>
           <input value={it.note ?? ''} placeholder="넣기" aria-label="둔 곳 메모" onChange={(e) => patch({ note: e.target.value || undefined })} />
         </label>
-        <label className="lr" style={{ cursor: 'pointer' }}>
+        {photo && <img className="photo" src={photo} alt={`${it.name} 사진`} />}
+        <label className="lr file">
           <div className="tx">
             <div className="t1">사진</div>
+            {photoErr && (
+              <div className="t2 warn" role="alert">
+                {photoErr}
+              </div>
+            )}
           </div>
-          {photo && <img className="photo" src={photo} alt="" />}
           <span className="v">{it.hasPhoto ? '바꾸기' : '1장 추가'}</span>
           <span className="go">›</span>
-          <input type="file" accept="image/*" hidden onChange={(e) => pickPhoto(e.target.files?.[0])} />
+          <input
+            type="file"
+            accept="image/*"
+            aria-label={it.hasPhoto ? '사진 바꾸기' : '사진 추가'}
+            onChange={(e) => {
+              const f = e.target.files?.[0]
+              void pickPhoto(f)
+              e.target.value = '' // 같은 사진을 다시 골라도 바뀜으로 받게
+            }}
+          />
         </label>
         {it.hasPhoto && (
-          <div
+          <button
+            type="button"
             className="lr"
-            role="button"
-            style={{ cursor: 'pointer' }}
             onClick={() => {
               delPhoto(it.id).catch(() => {})
               patch({ hasPhoto: false })
@@ -266,7 +380,7 @@ export function Detail({ params }: { params: Record<string, string> }) {
             <div className="tx">
               <div className="t1">사진 지우기</div>
             </div>
-          </div>
+          </button>
         )}
       </div>
 
@@ -289,7 +403,7 @@ export function Detail({ params }: { params: Record<string, string> }) {
       )}
 
       <div className="row2">
-        <Btn onClick={() => patch({ on: !it.on })}>{it.on ? '챙기지 않기' : '다시 챙기기'}</Btn>
+        {it.on && <Btn onClick={() => patch({ on: false })}>챙기지 않기</Btn>}
         <Btn kind="danger" onClick={() => setDel(true)}>
           지우기
         </Btn>
@@ -297,13 +411,13 @@ export function Detail({ params }: { params: Record<string, string> }) {
 
       {doing && <DoneSheet item={it} onClose={() => setDoing(false)} />}
       {del && (
-        <Dialog title="이 물건을 지울까요" text="지난 기록은 남음" onClose={() => setDel(false)}>
-          <Btn onClick={() => setDel(false)}>그만두기</Btn>
+        <Dialog title="물건 지우기" text="지난 기록은 남음" onClose={() => setDel(false)}>
+          <Btn onClick={() => setDel(false)}>취소</Btn>
           <Btn
             kind="danger"
             onClick={() => {
               careActions.remove(it.id)
-              navigate('/care/items', true)
+              finish('/care/items')
             }}
           >
             지우기

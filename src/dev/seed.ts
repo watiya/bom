@@ -33,8 +33,8 @@ export function seedAll() {
 
   // 이사: 후보 둘과 계약
   put('bom:move-candidates:v1', [
-    { id: 'm1', name: '역삼동 래미안', deal: 'monthly', type: 'apt', dep: 10000, rent: 80, area: 59, floor: '5', vs: null, memo: '', photos: [], addedAt: today },
-    { id: 'm2', name: '논현동 빌라', deal: 'monthly', type: 'rh', dep: 5000, rent: 70, area: 45, floor: '2', vs: null, memo: '', photos: [], addedAt: today },
+    { id: 'm1', name: '역삼동 래미안', deal: 'wolse', type: 'apt', dep: 10000, rent: 80, area: 59, floor: '5', vs: null, memo: '', photos: [], addedAt: today },
+    { id: 'm2', name: '논현동 빌라', deal: 'wolse', type: 'villa', dep: 5000, rent: 70, area: 45, floor: '2', vs: null, memo: '', photos: [], addedAt: today },
   ])
   put('bom:move-contract:v1', { candidateId: 'm1', at: today, checks: {}, stage: null })
 
@@ -47,7 +47,7 @@ export function seedAll() {
 
   // 나누기: 둘이 사는 집, 쓴 돈과 이번 달 넣기 전 고정비
   put('bom:split-house:v1', { people: [{ id: 'p1', name: '지유' }, { id: 'p2', name: '수아' }], mode: 'equal', ratio: {}, created: today })
-  put('bom:split-me:v1', 'p1')
+  put('bom:split-me:v1', '지유')
   put('bom:split-spend:v1', [{ id: 'x1', month, date: today, what: '장보기', category: '장보기', amount: 40000, payer: 'p1', mode: { kind: 'default' }, shares: { p1: 20000, p2: 20000 }, origin: '직접', at: today }])
   put('bom:split-fixed:v1', [{ id: 'fx1', name: '관리비', amountMode: 'var', amount: 0, payer: 'p1', day: Math.min(28, Number(today.slice(8, 10)) + 2), mode: { kind: 'default' }, start: prev, pair: 'mgmt' }])
 }

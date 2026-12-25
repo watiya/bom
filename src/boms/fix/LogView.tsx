@@ -1,13 +1,16 @@
 // FX-LOG 고친 기록: 올해 수리비 · 기록 목록 · 내보내기 · 재점검 일정 · 버리는 법 (시안 fix/FX-LOG.html)
-import { useState } from 'react'
-import { navigate } from '../../router'
+import { cut, enc } from '../../lib/text'
+import { useLayoutEffect, useState } from 'react'
+import { dropQuery, navigate } from '../../router'
 import { BomFrame } from '../shared'
-import { Act, Btn, Dialog, Empty, Field, Input, Opts, Sheet } from '../../ui'
+import { Act, AskLeave, Btn, Dialog, Empty, Field, Input, Opts, Sheet } from '../../ui'
 import { enable, todayStr } from '../../lib/services'
-import { getServices, notifyChange, setServices, useServices, useStoreVersion } from '../../lib/store'
+import { getServices, notifyChange, setServices, useHome, useServices, useStoreVersion } from '../../lib/store'
 import { symptoms } from './data'
 import { METHOD_LABEL, PAYER_LABEL, addEntry, loadLog, newId, parseNewParam, removeEntry, saveLog, toCsv, updateEntry, won, yearSummary, type LogEntry, type LogInput, type Method, type Payer } from './log'
-import { FxNav, PhotoField, Spacer, type PhotoDraft } from './parts'
+import { searchItems } from '../discard/logic'
+import { discardHref } from './logic'
+import { FxNav, PhotoField, Spacer, useBlobUrl, useStoredPhoto, type PhotoDraft } from './parts'
 import { deletePhoto, logPhotoKey, putPhoto } from './photos'
 
 const CUSTOM = '__custom'
@@ -48,27 +51,41 @@ function fromEntry(e: LogEntry): Draft {
   return { id: e.id, date: e.date, pick: known ? e.symptomId! : CUSTOM, custom: known ? '' : e.title, method: e.method, cost: e.cost ? String(e.cost) : '', payer: e.payer, vendor: e.vendor, phone: e.phone, memo: e.memo, hadPhoto: e.hasPhoto }
 }
 
-function Form({ initial, onSave, onDelete, onClose }: { initial: Draft; onSave: (d: Draft, photo: PhotoDraft) => void; onDelete?: () => void; onClose: () => void }) {
+function Form({ initial, own, onSave, onDelete, onClose }: { initial: Draft; own: boolean; onSave: (d: Draft, photo: PhotoDraft) => void; onDelete?: () => void; onClose: () => void }) {
   const [d, setD] = useState(initial)
   const [photo, setPhoto] = useState<PhotoDraft>({ blob: null, drop: false })
-  const [ask, setAsk] = useState(false)
+  const [ask, setAsk] = useState<'del' | 'leave' | null>(null)
+  const [busy, setBusy] = useState(false)
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((p) => ({ ...p, [k]: v }))
   const title = d.pick === CUSTOM || !d.pick ? d.custom.trim() : (symptoms.find((s) => s.id === d.pick)?.title ?? '')
-  const valid = title.length > 0 && !!d.date
+  const today = todayStr()
+  const future = d.date > today
+  const valid = title.length > 0 && !!d.date && !future
+  const dirty = !!photo.blob || (photo.drop && d.hadPhoto) || (Object.keys(d) as (keyof Draft)[]).some((k) => d[k] !== initial[k])
+  const save = () => {
+    if (!valid || busy) return
+    setBusy(true) // 두 번 눌러 두 건이 되지 않게
+    onSave(d, photo)
+  }
   return (
     <>
       <Sheet
         title={d.id ? '기록 고치기' : '기록 추가'}
-        onClose={onClose}
+        onClose={() => (dirty ? setAsk('leave') : onClose())}
         foot={
-          <Btn kind="pri" dis={!valid} onClick={() => valid && onSave(d, photo)}>
+          <Btn kind="pri" dis={!valid || busy} onClick={save}>
             저장
           </Btn>
         }
       >
         <div className="fxform">
           <Field label="날짜">
-            <Input label="날짜" type="date" value={d.date} onChange={(v) => set('date', v)} />
+            <input className="inp val" aria-label="날짜" type="date" max={today} value={d.date} onChange={(e) => set('date', e.target.value)} />
+            {future && (
+              <p className="src err" role="alert">
+                오늘까지만 넣을 수 있음
+              </p>
+            )}
           </Field>
           <Field label="증상">
             <select className="inp val" aria-label="증상" value={d.pick} onChange={(e) => set('pick', e.target.value)}>
@@ -85,22 +102,25 @@ function Form({ initial, onSave, onDelete, onClose }: { initial: Draft; onSave: 
           </Field>
           {d.pick === CUSTOM && (
             <Field label="증상 이름">
-              <Input label="증상 이름" value={d.custom} onChange={(v) => set('custom', v.slice(0, 40))} placeholder="예: 방문 손잡이 헐거움" />
+              <Input label="증상 이름" value={d.custom} onChange={(v) => set('custom', cut(v, 40))} placeholder="예: 방문 손잡이 헐거움" />
             </Field>
           )}
           <Field label="고친 방법">
             <Opts items={methodItems} on={d.method} onPick={(v) => v && set('method', v)} />
           </Field>
           <Field label="비용(원)">
-            <Input label="비용" value={d.cost ? Number(d.cost).toLocaleString('ko-KR') : ''} onChange={(v) => set('cost', v.replace(/\D/g, '').slice(0, 9))} placeholder="0" />
+            <Input label="비용(원)" value={d.cost ? Number(d.cost).toLocaleString('ko-KR') : ''} onChange={(v) => set('cost', v.replace(/\D/g, '').slice(0, 9))} placeholder="0" />
           </Field>
-          <Field label="낸 사람">
-            <Opts items={payerItems} on={d.payer} onPick={(v) => v && set('payer', v)} />
-          </Field>
+          {/* 자가는 낼 사람이 나뿐. 예전에 다르게 적은 기록은 그대로 보여 줌 */}
+          {(!own || initial.payer !== 'me') && (
+            <Field label="낸 사람">
+              <Opts items={payerItems} on={d.payer} onPick={(v) => v && set('payer', v)} />
+            </Field>
+          )}
           {d.method === 'pro' && (
             <>
               <Field label="업체 이름">
-                <Input label="업체 이름" value={d.vendor} onChange={(v) => set('vendor', v.slice(0, 30))} />
+                <Input label="업체 이름" value={d.vendor} onChange={(v) => set('vendor', cut(v, 30))} />
               </Field>
               <Field label="업체 전화">
                 <Input label="업체 전화" type="tel" value={d.phone} onChange={(v) => set('phone', v.slice(0, 20))} />
@@ -114,21 +134,22 @@ function Form({ initial, onSave, onDelete, onClose }: { initial: Draft; onSave: 
           {onDelete && (
             <>
               <Spacer />
-              <Btn kind="danger" block onClick={() => setAsk(true)}>
+              <Btn kind="danger" block onClick={() => setAsk('del')}>
                 이 기록 지우기
               </Btn>
             </>
           )}
         </div>
       </Sheet>
-      {ask && onDelete && (
+      {ask === 'leave' && <AskLeave onStay={() => setAsk(null)} onLeave={onClose} />}
+      {ask === 'del' && onDelete && (
         <Dialog
-          title="이 기록 지우기"
+          title="기록 지우기"
           text="지우면 되돌릴 수 없음"
-          onClose={() => setAsk(false)}
+          onClose={() => setAsk(null)}
         >
-          <Btn onClick={() => setAsk(false)}>취소</Btn>
-          <Btn kind="ink" onClick={onDelete}>
+          <Btn onClick={() => setAsk(null)}>취소</Btn>
+          <Btn kind="danger" onClick={onDelete}>
             지우기
           </Btn>
         </Dialog>
@@ -151,38 +172,79 @@ function download(name: string, text: string) {
 /** 재점검 일정: 관리의 직접 일로(「고장에서」). 관리가 꺼져 있으면 켠 뒤 간다 */
 function recheck(title: string) {
   setServices(enable(getServices(), 'care'))
-  navigate(`/care/add?from=fix&title=${encodeURIComponent(title)}`)
+  navigate(`/care/add?from=fix&title=${enc(`${title} 재점검`)}`)
+}
+
+const inDiscard = (q: string) => searchItems(q).length > 0
+
+function Row({ e, own, onOpen, discardOn }: { e: LogEntry; own: boolean; onOpen: () => void; discardOn: boolean }) {
+  const url = useBlobUrl(useStoredPhoto(logPhotoKey(e.id), e.hasPhoto))
+  return (
+    <div className="entry">
+      <button type="button" className="tr" onClick={onOpen}>
+        {url && <img className="thumb" src={url} alt="사진 있음" />}
+        <span className="tx">
+          <span className="t1">{e.title}</span>
+          <span className="t2">
+            {dot(e.date)} · {METHOD_LABEL[e.method]}
+            {e.vendor ? ` · ${e.vendor}` : ''}
+          </span>
+        </span>
+        <span className="v">
+          {e.cost ? <b>{won(e.cost)}</b> : '비용 없음'}
+          {e.cost > 0 && !(own && e.payer === 'me') && <span>{PAYER_LABEL[e.payer]} 부담</span>}
+        </span>
+      </button>
+      <div className="acts">
+        <Act onClick={() => recheck(e.title)}>재점검 일정</Act>
+        {discardOn && <Act onClick={() => navigate(discardHref(e, inDiscard))}>버리는 법</Act>}
+      </div>
+    </div>
+  )
 }
 
 export function Log() {
   useStoreVersion()
   const services = useServices()
+  const own = useHome().contract === 'own'
+  const [failed, setFailed] = useState(false)
   const list = loadLog()
   const [draft, setDraft] = useState<Draft | null>(() => {
     const id = parseNewParam(window.location.search)
     return id ? blank(id) : null
   })
+  useLayoutEffect(dropQuery, []) // 열어 준 꼬리표는 한 번만
+  // 사진을 바꾸면 목록의 작은 그림도 다시 읽게 함
+  const [rev, setRev] = useState(0)
   const year = new Date().getFullYear()
   const sum = yearSummary(list, year)
   const discardOn = !services.off.includes('discard')
 
   const close = () => {
     setDraft(null)
-    if (window.location.search) navigate('/fix/log', true)
   }
   const commit = (next: LogEntry[]) => {
+    setRev((n) => n + 1)
     saveLog(next)
     notifyChange()
   }
   const onSave = async (d: Draft, photo: PhotoDraft) => {
     const title = d.pick === CUSTOM || !d.pick ? d.custom.trim() : symptoms.find((s) => s.id === d.pick)!.title
     const id = d.id ?? newId()
+    let hasPhoto = d.hadPhoto
+    let photoFailed = false
     try {
-      if (photo.blob) await putPhoto(logPhotoKey(id), photo.blob)
-      else if (photo.drop && d.id) await deletePhoto(logPhotoKey(id))
+      if (photo.blob) {
+        await putPhoto(logPhotoKey(id), photo.blob)
+        hasPhoto = true
+      } else if (photo.drop && d.hadPhoto) {
+        await deletePhoto(logPhotoKey(id))
+        hasPhoto = false
+      }
     } catch {
-      /* 사진 저장 실패는 기록 저장을 막지 않음 */
+      photoFailed = true // 사진만 빠지고 기록은 저장
     }
+    setFailed(photoFailed)
     const input: LogInput = {
       date: d.date,
       title,
@@ -193,7 +255,7 @@ export function Log() {
       vendor: d.method === 'pro' ? d.vendor.trim() : '',
       phone: d.method === 'pro' ? d.phone.trim() : '',
       memo: d.memo.trim(),
-      hasPhoto: photo.blob ? true : photo.drop ? false : d.hadPhoto,
+      hasPhoto,
     }
     commit(d.id ? updateEntry(list, d.id, input) : addEntry(list, input, id))
     close()
@@ -228,6 +290,11 @@ export function Log() {
           내보내기
         </Btn>
       </div>
+      {failed && (
+        <p className="src err" role="alert">
+          사진은 저장하지 못함. 기록만 저장함
+        </p>
+      )}
       {list.length === 0 ? (
         <>
           <Spacer />
@@ -241,28 +308,13 @@ export function Log() {
           </div>
           <div className="tl">
             {list.map((e) => (
-              <div className="entry" key={e.id}>
-                <div className="tr" role="button" tabIndex={0} onClick={() => setDraft(fromEntry(e))} onKeyDown={(k) => k.key === 'Enter' && setDraft(fromEntry(e))}>
-                  <div className="tx">
-                    <div className="t1">{e.title}</div>
-                    <div className="t2">
-                      {dot(e.date)} · {METHOD_LABEL[e.method]}
-                      {e.vendor ? ` · ${e.vendor}` : ''}
-                    </div>
-                  </div>
-                  <span className="v">{e.cost ? `${won(e.cost)} · ${PAYER_LABEL[e.payer]}` : '비용 없음'}</span>
-                </div>
-                <div className="acts">
-                  <Act onClick={() => recheck(e.title)}>재점검 일정</Act>
-                  {discardOn && <Act onClick={() => navigate(`/discard?q=${encodeURIComponent(e.title)}`)}>버리는 법</Act>}
-                </div>
-              </div>
+              <Row key={e.id + (e.hasPhoto ? rev : '')} e={e} own={own} discardOn={discardOn} onOpen={() => setDraft(fromEntry(e))} />
             ))}
           </div>
           {!discardOn && <p className="src">버리는 법은 버리기 봄이 켜져 있을 때만 보임</p>}
         </>
       )}
-      {draft && <Form key={draft.id ?? 'new'} initial={draft} onSave={onSave} onDelete={draft.id ? onDelete : undefined} onClose={close} />}
+      {draft && <Form key={draft.id ?? 'new'} initial={draft} own={own} onSave={onSave} onDelete={draft.id ? onDelete : undefined} onClose={close} />}
     </BomFrame>
   )
 }

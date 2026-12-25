@@ -52,12 +52,12 @@ body[data-service=fix] .t2.pre{white-space:pre-line}
 body[data-service=fix] .card .art.photo{overflow:hidden;padding:0}
 body[data-service=fix] .card .art.photo img{width:100%;height:100%;object-fit:cover;display:block}
 body[data-service=fix] .calls a.btn{text-decoration:none}
-body[data-service=fix] .fxform{max-height:620px;overflow-y:auto;margin:0 -16px;padding:0 16px 8px}
+body[data-service=fix] .fxform{padding-bottom:4px}
 body[data-service=fix] .fxform textarea.inp{height:auto;min-height:84px;padding:12px 16px;font:inherit;resize:none;display:block}
-body[data-service=fix] .fxform select.inp{appearance:none;background:#fff}
-body[data-service=fix] .fxform .photo-prev{width:100%;max-height:200px;object-fit:cover;border-radius:14px;display:block;margin-bottom:8px}
+body[data-service=fix] .fxform select.inp,body[data-service=fix] .fxform textarea.inp{width:100%}
+body[data-service=fix] .fxform select.inp{appearance:none;padding-right:44px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23666' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E") no-repeat right 16px center}
+body[data-service=fix] .fxform .photo-prev{width:100%;max-height:300px;object-fit:contain;background:#fff;border-radius:14px;display:block;margin-bottom:8px}
 body[data-service=fix] .fxform .row2{display:flex;gap:8px;flex-wrap:wrap}
-body[data-service=fix] .fx-vendor{display:block;color:inherit;text-decoration:none}
 body[data-service=fix] .blk .tags button,body[data-service=fix] .blk .tags a{cursor:pointer}
 body[data-service=fix] .entry .tr{cursor:pointer}
 body[data-service=fix] .entry .acts .act{cursor:pointer}
@@ -65,4 +65,42 @@ body[data-service=fix] .entry .acts .act{cursor:pointer}
 .blk .tags{flex-wrap:wrap}
 .blk .tags a.tag{text-decoration:none;color:var(--sub)}
 body[data-service=fix] .grp-row .chiprow{margin-bottom:6px}
-body[data-service=fix] .grp-row .pill{height:30px;padding:0 12px;font-size:13px}
+body[data-service=fix] .grp-row .pill{height:36px;padding:0 14px;font-size:14px}
+
+/* 12-25 손질: 누르는 자리 44px. 보이는 크기는 그대로 두고 둘레만 넓힘 */
+body[data-service=fix] .act,body[data-service=fix] .chiprow .pill,body[data-service=fix] .hd.sub .hb{position:relative}
+body[data-service=fix] .act::after,body[data-service=fix] .chiprow .pill::after,body[data-service=fix] .hd.sub .hb::after{content:"";position:absolute;inset:-7px -3px}
+body[data-service=fix] .chiprow .pill::after,body[data-service=fix] .hd.sub .hb::after{inset:-4px -3px}
+body[data-service=fix] .chiprow{padding-top:4px;padding-bottom:4px;margin-top:-4px;margin-bottom:10px}
+body[data-service=fix] .opts .pill{min-height:44px}
+body[data-service=fix] .entry .acts{gap:10px}
+body[data-service=fix] .search input::placeholder,body[data-service=fix] .inp::placeholder{color:var(--mute)}
+body[data-service=fix] .search:focus-within{box-shadow:0 0 0 2px var(--point-ink)}
+/* 우리 집 설비 카드: 왼쪽 사진 단추, 오른쪽 내용 단추 */
+body[data-service=fix] .spot-card{cursor:default}
+body[data-service=fix] .spot-card .art.photo{width:76px;height:76px;flex-direction:column;gap:2px;font-weight:600;color:var(--point-ink);background:var(--point-soft);border-color:var(--point);cursor:pointer}
+body[data-service=fix] .spot-card .art.photo.has{border:0}
+body[data-service=fix] .spot-card .main{flex:1;min-width:0;min-height:76px;display:flex;align-items:center;gap:10px;text-align:left;cursor:pointer}
+body[data-service=fix] .spot-card .main .t1,body[data-service=fix] .spot-card .main .t2{display:block;overflow-wrap:anywhere}
+body[data-service=fix] .src.err{color:#c4271c;font-weight:600}
+body[data-service=fix] .card+.src.err{margin-bottom:10px}
+/* 증상 카드 */
+body[data-service=fix] .tr.spot .t2{overflow-wrap:anywhere}
+body[data-service=fix] .tr.spot .act{align-self:center}
+body[data-service=fix] .tr.spot .t1{font-weight:600}
+body[data-service=fix] #call{scroll-margin-top:64px}
+body[data-service=fix] .tr.btn-row .tx{display:block}
+body[data-service=fix] .asks{list-style:none;padding:6px 16px}
+body[data-service=fix] .asks li{position:relative;padding:8px 0 8px 14px;font-size:15px;line-height:1.4}
+body[data-service=fix] .asks li::before{content:"";position:absolute;left:0;top:17px;width:5px;height:5px;border-radius:50%;background:var(--point)}
+body[data-service=fix] .calls .btn{gap:12px;min-width:0}
+body[data-service=fix] .calls .btn small{min-width:0;overflow:hidden;text-overflow:ellipsis}
+body[data-service=fix] .tr .t2,body[data-service=fix] .quote{overflow-wrap:anywhere}
+/* 고친 기록 줄 */
+body[data-service=fix] .entry .tr{width:100%;text-align:left}
+body[data-service=fix] .entry .t1,body[data-service=fix] .entry .t2{display:block;white-space:normal;overflow-wrap:anywhere}
+body[data-service=fix] .entry .v{text-align:right;line-height:1.35}
+body[data-service=fix] .entry .v b{display:block;color:var(--ink);font-weight:600}
+body[data-service=fix] .entry .v span{font-size:13px}
+body[data-service=fix] .entry .thumb{width:44px;height:44px;border-radius:10px;object-fit:cover;flex:none}
+body[data-service=fix] .sum .n{overflow-wrap:anywhere}

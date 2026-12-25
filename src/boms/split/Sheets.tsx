@@ -1,15 +1,15 @@
 // 시트 넷: SH-SPEND 쓴 돈 적기 · SH-FIXED 고정비 적기 · SH-PAY 보내기 · SH-SHARE 함께 보기
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Btn, Callout, Field, Sheet, Src, Toggle } from '../../ui'
+import { Btn, Callout, Dialog, Field, Sheet, Src, Toggle, useChanged } from '../../ui'
 import { todayStr } from '../../lib/services'
 import {
-  CATEGORIES, activePeople, directRest, dueDate, fmt, lastDay, minTransfers, monthOf, personRows, spendProblem, won,
+  CATEGORIES, activePeople, addMonth, directRest, dueDate, editHouse, fmt, lastDay, monthOf, resplit, sharesFor, spendProblem, won,
   type Category, type Fixed, type House, type Origin, type Person, type Spend, type SpendMode, type Transfer,
 } from './calc'
 import { PAIR_LABEL, PAIR_ORDER } from './adapter'
-import { build, linkUrl, packSpends, shareText, type LinkData } from './link'
-import { buildSpend, getViewMonth, insertFixed, newId, putSpend, removeSpend, saveFixed, loadFixed } from './store'
-import { Who, copyText, dateLabel, monthLabel } from './parts'
+import { build, linkUrl, shareText, type LinkData } from './link'
+import { buildSpend, getViewMonth, insertFixed, loadFixed, loadMonths, newId, putSpend, removeSpend, saveFixed } from './store'
+import { Who, copyText, dateLabel, monthLabel, press } from './parts'
 
 /** 한 칸 고르기 칩 (작은 것) */
 function Choice<T extends string>({ items, on, onPick }: { items: { id: T; label: string }[]; on: T | null; onPick: (id: T) => void }) {
@@ -31,7 +31,7 @@ const show = (s: string) => (s ? fmt(Number(s)) : '')
 /** 값 줄: 이름 + 오른쪽 값 + 꺾쇠. 누르면 onClick, pick 이면 투명한 고르개를 덮는다 */
 function ValueRow({ label, value, onClick, children }: { label: string; value: string; onClick?: () => void; children?: ReactNode }) {
   return (
-    <div className={`lr${children ? ' pick' : ''}`} role={onClick ? 'button' : undefined} onClick={onClick} style={onClick ? { cursor: 'pointer' } : undefined}>
+    <div className={`lr${children ? ' pick' : ''}`} {...(onClick ? press(onClick) : {})} style={onClick ? { cursor: 'pointer' } : undefined}>
       <div className="tx">
         <div className="t1">{label}</div>
       </div>
@@ -57,7 +57,7 @@ export function modeLabel(mode: SpendMode, house: House): string {
 }
 
 /** 나누는 법 고르기. 직접 금액은 사람마다 칸, 한 사람 몫 · 뺄 사람은 사람 칩 */
-function ModePicker({ mode, house, amount, drafts, setDrafts, onChange, noDefault }: { mode: SpendMode; house: House; amount: number; drafts: Record<string, string>; setDrafts: (d: Record<string, string>) => void; onChange: (m: SpendMode) => void; noDefault?: boolean }) {
+function ModePicker({ mode, house, amount, drafts, setDrafts, onChange, noDefault, noDirect }: { mode: SpendMode; house: House; amount: number; drafts: Record<string, string>; setDrafts: (d: Record<string, string>) => void; onChange: (m: SpendMode) => void; noDefault?: boolean; noDirect?: boolean }) {
   const act = activePeople(house)
   const rest = mode.kind === 'direct' ? directRest(amount, mode.amounts) : 0
   const pick = (k: SpendMode['kind']) => {
@@ -69,7 +69,7 @@ function ModePicker({ mode, house, amount, drafts, setDrafts, onChange, noDefaul
   return (
     <>
       <Field label="나누는 법">
-        <Choice items={noDefault ? MODES.filter((m) => m.id !== 'default') : MODES} on={mode.kind} onPick={pick} />
+        <Choice items={MODES.filter((m) => !(noDefault && m.id === 'default') && !(noDirect && m.id === 'direct'))} on={mode.kind} onPick={pick} />
       </Field>
       {mode.kind === 'direct' && (
         <>
@@ -77,7 +77,9 @@ function ModePicker({ mode, house, amount, drafts, setDrafts, onChange, noDefaul
             {act.map((p) => (
               <div key={p.id} className="lr" style={{ minHeight: 48, paddingTop: 6, paddingBottom: 6 }}>
                 <Who name={p.name} />
-                <div className="tx" />
+                <div className="tx">
+                  <div className="t1" style={{ fontWeight: 500 }}>{p.name}</div>
+                </div>
                 <input
                   className="inp val"
                   inputMode="numeric"
@@ -114,8 +116,10 @@ function ModePicker({ mode, house, amount, drafts, setDrafts, onChange, noDefaul
         <div className="opts s" style={{ marginTop: 10 }}>
           {act.map((p) => {
             const on = mode.ids.includes(p.id)
+            // 마지막 한 사람까지 빼면 나눌 사람이 없다
+            const last = !on && act.filter((q) => !mode.ids.includes(q.id)).length <= 1
             return (
-              <button key={p.id} type="button" className={`pill${on ? ' on' : ''}`} aria-pressed={on} onClick={() => onChange({ kind: 'exclude', ids: on ? mode.ids.filter((x) => x !== p.id) : [...mode.ids, p.id] })}>
+              <button key={p.id} type="button" className={`pill${on ? ' on' : ''}`} aria-pressed={on} disabled={last} onClick={() => onChange({ kind: 'exclude', ids: on ? mode.ids.filter((x) => x !== p.id) : [...mode.ids, p.id] })}>
                 {p.name}
               </button>
             )
@@ -153,7 +157,9 @@ export interface Prefill {
 
 /** SH-SPEND 쓴 돈 적기 · 고치기 · (고정비면) 이번 달 금액 */
 export function SpendSheet({ house, spends, edit, fixed, prefill, onClose }: { house: House; spends: Spend[]; edit?: Spend; fixed?: Fixed; prefill?: Prefill; onClose: () => void }) {
-  const people = activePeople(house)
+  // 고칠 때는 나중에 숨긴 사람이라도 그때 나눈 사람이면 고를 수 있다
+  const h = edit ? editHouse(house, edit) : house
+  const people = activePeople(h)
   const month = getViewMonth()
   const lastPayer = [...spends].sort((a, b) => (a.at < b.at ? 1 : -1))[0]?.payer
   const startPayer = edit?.payer ?? fixed?.payer ?? (people.some((p) => p.id === lastPayer) ? lastPayer! : people[0]?.id ?? '')
@@ -161,59 +167,78 @@ export function SpendSheet({ house, spends, edit, fixed, prefill, onClose }: { h
   const [amount, setAmount] = useState(edit ? String(edit.amount) : '')
   const [category, setCategory] = useState<Category>(edit?.category ?? prefill?.category ?? '장보기')
   const [payer, setPayer] = useState(startPayer)
-  const [date, setDate] = useState(edit?.date ?? (fixed ? dueDate(fixed, month) : monthOf(t) === month ? t : `${month}-01`))
+  const [date, setDate] = useState(edit?.date ?? (fixed ? dueDate(fixed, month) : prefill || monthOf(t) === month ? t : `${month}-01`))
   const [mode, setMode] = useState<SpendMode>(edit?.mode ?? { kind: 'default' })
   const [drafts, setDrafts] = useState<Record<string, string>>(draftsOf(edit?.mode ?? { kind: 'default' }))
   const [open, setOpen] = useState(edit?.mode ? edit.mode.kind !== 'default' : false)
+  const dirty = useChanged(amount, category, payer, date, mode)
   const amt = num(amount)
   const effective: SpendMode = fixed ? fixed.mode : mode
   const problem = spendProblem(amt, payer, effective)
+  const to = monthOf(date)
+  const locked = !!loadMonths()[to]?.closedAt
+  const inMonth = fixed ? month : edit?.fixedId ? edit.month : null
+  const own = edit && edit.what !== edit.category ? edit.what : !edit && prefill ? prefill.what : ''
+  const shares = problem ? null : edit ? resplit({ amount: amt, payer, mode }, edit, house) : sharesFor(amt, payer, effective, house)
+  const [ask, setAsk] = useState(false)
 
   const save = () => {
-    if (problem) return
+    if (problem || locked) return
     if (fixed) {
       insertFixed(fixed, month, amt, house, { date, payer })
     } else {
-      const what = edit && edit.category === category ? edit.what : prefill && !edit ? prefill.what : category
+      const what = own || category
       putSpend(
         buildSpend(
           { id: edit?.id ?? newId(), date, what, category, amount: amt, payer, mode, fixedId: edit?.fixedId, origin: edit?.origin ?? prefill?.origin ?? '직접', at: edit?.at ?? new Date().toISOString(), ...(edit ? { edited: new Date().toISOString() } : {}) },
           house,
+          edit,
         ),
       )
     }
     onClose()
   }
 
+  if (ask && edit)
+    return (
+      <Dialog title="쓴 돈 지우기" text={`${edit.what} ${won(edit.amount)}`} onClose={() => setAsk(false)}>
+        <Btn onClick={() => setAsk(false)}>취소</Btn>
+        <Btn
+          kind="danger"
+          onClick={() => {
+            removeSpend(edit.id)
+            onClose()
+          }}
+        >
+          지우기
+        </Btn>
+      </Dialog>
+    )
+
   return (
     <Sheet
-      title={fixed ? '이번 달 금액' : '쓴 돈 적기'}
+      title={fixed ? `${monthLabel(month)} 금액` : edit ? '쓴 돈 고치기' : '쓴 돈 적기'}
+      dirty={dirty}
       onClose={onClose}
       foot={
         <>
           {edit && (
-            <Btn
-              kind="danger"
-              onClick={() => {
-                removeSpend(edit.id)
-                onClose()
-              }}
-            >
+            <Btn kind="danger" onClick={() => setAsk(true)}>
               지우기
             </Btn>
           )}
-          <Btn kind="pri" dis={!!problem} onClick={save}>
+          <Btn kind="pri" dis={!!problem || locked} onClick={save}>
             저장
           </Btn>
         </>
       }
     >
       {fixed && <p className="note" style={{ margin: '2px 0 0' }}>고정비 이름 · 낸 사람은 채워진 값</p>}
-      {fixed && (
+      {(fixed || own) && (
         <Field label="이름">
           <div className="inp val" style={{ justifyContent: 'space-between' }}>
-            <span>{fixed.name}</span>
-            <span className="tag pt">고정비</span>
+            <span className="cut">{fixed?.name ?? own}</span>
+            {(fixed || edit?.fixedId || (edit?.origin ?? prefill?.origin) === '장보기') && <span className="tag pt">{fixed || edit?.fixedId ? '고정비' : '장보기'}</span>}
           </div>
         </Field>
       )}
@@ -223,20 +248,39 @@ export function SpendSheet({ house, spends, edit, fixed, prefill, onClose }: { h
           <input className="inp focus val amt-in" inputMode="numeric" aria-label="금액" placeholder="0" value={show(amount)} onChange={(e) => setAmount(digits(e.target.value))} autoFocus />
           <span className="u">원</span>
         </div>
+        {fixed && fixed.amount > 0 && <Src>지난번 {won(fixed.amount)}</Src>}
       </Field>
       {!fixed && (
         <>
-          <Field label="무엇">
+          <Field label="분류">
             <Choice items={CATEGORIES.map((c) => ({ id: c, label: c }))} on={category} onPick={setCategory} />
           </Field>
           <PayerField people={people} on={payer} onPick={setPayer} />
         </>
       )}
       <div className="tl" style={{ marginTop: 14 }}>
-        <DateRow value={date} onChange={setDate} min={fixed ? `${month}-01` : undefined} max={fixed ? `${month}-${lastDay(month)}` : undefined} />
+        <DateRow value={date} onChange={(d) => (!inMonth || monthOf(d) === inMonth) && setDate(d)} min={inMonth ? `${inMonth}-01` : undefined} max={inMonth ? `${inMonth}-${lastDay(inMonth)}` : undefined} />
         {!fixed && <ValueRow label="나누는 법" value={modeLabel(mode, house)} onClick={() => setOpen((o) => !o)} />}
       </div>
-      {!fixed && open && <ModePicker mode={mode} house={house} amount={amt} drafts={drafts} setDrafts={setDrafts} onChange={setMode} />}
+      {locked ? (
+        <Callout style={{ marginTop: 10 }}>
+          <b>{monthLabel(to)}은 마감한 달</b>
+          <br />
+          날짜를 바꾸거나 그 달 마감을 풀어야 저장
+        </Callout>
+      ) : (
+        to !== month && <Src>{monthLabel(to)} 정산에 들어감</Src>
+      )}
+      {!fixed && open && <ModePicker mode={mode} house={h} amount={amt} drafts={drafts} setDrafts={setDrafts} onChange={setMode} />}
+      {shares && people.length > 1 && (
+        <Src>
+          몫{' '}
+          {Object.entries(shares)
+            .filter(([, n]) => n > 0)
+            .map(([id, n]) => `${house.people.find((p) => p.id === id)?.name ?? '?'} ${fmt(n)}`)
+            .join(' · ')}
+        </Src>
+      )}
     </Sheet>
   )
 }
@@ -259,8 +303,16 @@ export function FixedSheet({ house, fixed, name: pre, onClose }: { house: House;
   const [open, setOpen] = useState(false)
   const [start, setStart] = useState(fixed?.start ?? month)
   const [pair, setPair] = useState<Fixed['pair']>(fixed?.pair ?? PAIR_BY_NAME[pre ?? ''])
+  const dirty = useChanged(name, amountMode, amount, payer, day, mode, start, pair)
   const amt = num(amount)
-  const bad = !name.trim() || !payer || (amountMode === 'same' && amt <= 0) || (mode.kind === 'direct' && amountMode === 'var')
+  // 매달 다른 금액에는 「직접 금액」이 맞을 수 없어 고르지 못하게 하고, 매달 같으면 몫 합이 맞아야 저장
+  const active = people.some((p) => p.id === payer) && (mode.kind !== 'one' || people.some((p) => p.id === mode.id))
+  const bad = !name.trim() || !active || (amountMode === 'same' ? !!spendProblem(amt, payer, mode) : mode.kind === 'direct')
+  const pickAmount = (m: Fixed['amountMode']) => {
+    setAmountMode(m)
+    if (m === 'var' && mode.kind === 'direct') setMode({ kind: 'equal' })
+  }
+  const [ask, setAsk] = useState(false)
   const save = () => {
     if (bad) return
     const rec: Fixed = { id: fixed?.id ?? newId(), name: name.trim(), amountMode, amount: amountMode === 'same' ? amt : fixed?.amount ?? 0, payer, day, mode, start, ...(fixed?.end ? { end: fixed.end } : {}), ...(amountMode === 'var' && pair ? { pair } : {}) }
@@ -268,17 +320,28 @@ export function FixedSheet({ house, fixed, name: pre, onClose }: { house: House;
     saveFixed(fixed ? all.map((f) => (f.id === fixed.id ? rec : f)) : [...all, rec])
     onClose()
   }
+  // 보는 달부터 넣지 않는다(이미 넣었으면 다음 달부터). 시작 달보다 앞서면 시작 달부터 막는다
+  const from = fixed && loadMonths()[month]?.inserted.includes(fixed.id) ? addMonth(month, 1) : month
+  const end = fixed && from > fixed.start ? from : fixed?.start ?? from
   const stop = () => {
     if (!fixed) return
-    // 이번 달부터 넣지 않는다. 시작 달보다 앞서면 시작 달부터 막는다
-    const end = month > fixed.start ? month : fixed.start
     saveFixed(loadFixed().map((f) => (f.id === fixed.id ? { ...f, end } : f)))
     onClose()
   }
   const dayText = day === 0 ? '매달 말일' : `매달 ${day}일`
+  if (ask && fixed)
+    return (
+      <Dialog title={`${fixed.name} 그만 내기`} text={`${monthLabel(end)}부터 안 넣음. 이미 넣은 돈은 그대로 남음`} onClose={() => setAsk(false)}>
+        <Btn onClick={() => setAsk(false)}>취소</Btn>
+        <Btn kind="ink" onClick={stop}>
+          그만 내기
+        </Btn>
+      </Dialog>
+    )
   return (
     <Sheet
-      title="고정비 적기"
+      title={fixed ? '고정비 고치기' : '고정비 적기'}
+      dirty={dirty}
       onClose={onClose}
       foot={
         <Btn kind="pri" dis={bad} onClick={save}>
@@ -298,7 +361,7 @@ export function FixedSheet({ house, fixed, name: pre, onClose }: { house: House;
               className="pill"
               onClick={() => {
                 setName(q)
-                if (PAIR_BY_NAME[q]) setPair(PAIR_BY_NAME[q])
+                setPair(PAIR_BY_NAME[q])
               }}
             >
               {q}
@@ -307,7 +370,7 @@ export function FixedSheet({ house, fixed, name: pre, onClose }: { house: House;
         </div>
       )}
       <Field label="금액">
-        <Choice items={[{ id: 'same', label: '매달 같음' }, { id: 'var', label: '매달 다름' }]} on={amountMode} onPick={setAmountMode} />
+        <Choice items={[{ id: 'same', label: '매달 같음' }, { id: 'var', label: '매달 다름' }]} on={amountMode} onPick={pickAmount} />
         {amountMode === 'same' ? (
           <div className="num" style={{ marginTop: 8 }}>
             <input className="inp val" style={{ textAlign: 'right' }} inputMode="numeric" aria-label="금액" placeholder="0" value={show(amount)} onChange={(e) => setAmount(digits(e.target.value))} />
@@ -346,9 +409,10 @@ export function FixedSheet({ house, fixed, name: pre, onClose }: { house: House;
           </ValueRow>
         )}
       </div>
-      {open && <ModePicker mode={mode} house={house} amount={amt} drafts={drafts} setDrafts={setDrafts} onChange={setMode} noDefault />}
+      {open && <ModePicker mode={mode} house={house} amount={amt} drafts={drafts} setDrafts={setDrafts} onChange={setMode} noDefault noDirect={amountMode === 'var'} />}
+      {fixed && <Src>고친 값은 앞으로 넣을 달부터. 이미 넣은 돈은 쓴 돈에서 고치기</Src>}
       {fixed && (
-        <button type="button" className="linkbtn danger" style={{ width: '100%', background: 'none', border: 0 }} onClick={stop}>
+        <button type="button" className="linkbtn danger" onClick={() => setAsk(true)}>
           그만 내기
         </button>
       )}
@@ -356,15 +420,15 @@ export function FixedSheet({ house, fixed, name: pre, onClose }: { house: House;
   )
 }
 
-/** SH-PAY 보내기. 금액 복사만(송금은 은행 · 페이 앱에서). 받은 링크(SL-VW)에서는 계좌와 보냄 표시가 없다 */
-export function PaySheet({ line, nameOf, memo, sent, canMark, view, onMark, onUnmark, onClose }: { line: Transfer; nameOf: (id: string) => string; memo?: string; sent?: boolean; canMark?: boolean; view?: boolean; onMark?: () => void; onUnmark?: () => void; onClose: () => void }) {
-  const [copied, setCopied] = useState<'' | 'amount' | 'account'>('')
+/** SH-PAY 보낼 돈. mine 은 내가 받을 줄. 금액 복사만(송금은 은행 · 페이 앱에서). 받은 링크(SL-VW)에서는 계좌와 보냄 표시가 없다 */
+export function PaySheet({ line, nameOf, mine, memo, sent, canMark, view, onMark, onUnmark, onClose }: { line: Transfer; nameOf: (id: string) => string; mine?: boolean; memo?: string; sent?: boolean; canMark?: boolean; view?: boolean; onMark?: () => void; onUnmark?: () => void; onClose: () => void }) {
+  const [copied, setCopied] = useState<'' | 'amount' | 'account' | 'fail'>('')
   const copy = async (what: 'amount' | 'account', text: string) => {
-    if (await copyText(text)) setCopied(what)
+    setCopied((await copyText(text)) ? what : 'fail')
   }
   return (
     <Sheet
-      title="보내기"
+      title={mine ? '받을 돈' : '보낼 돈'}
       onClose={onClose}
       foot={
         canMark && !view ? (
@@ -375,7 +439,7 @@ export function PaySheet({ line, nameOf, memo, sent, canMark, view, onMark, onUn
                 onClose()
               }}
             >
-              보냄 취소
+              {mine ? '받음 취소' : '보냄 취소'}
             </Btn>
           ) : (
             <Btn
@@ -385,7 +449,7 @@ export function PaySheet({ line, nameOf, memo, sent, canMark, view, onMark, onUn
                 onClose()
               }}
             >
-              보냄 표시
+              {mine ? '받음 표시' : '보냄 표시'}
             </Btn>
           )
         ) : undefined
@@ -395,16 +459,20 @@ export function PaySheet({ line, nameOf, memo, sent, canMark, view, onMark, onUn
         <Who name={nameOf(line.from)} />
         <span className="ar" style={{ fontSize: 18 }}>→</span>
         <Who name={nameOf(line.to)} />
+        <span className="cut" style={{ fontSize: 15, fontWeight: 600 }}>
+          {nameOf(line.from)} → {nameOf(line.to)}
+        </span>
       </div>
       <div className="big-n">{won(line.amount)}</div>
       <button type="button" className="btn ink block" style={{ marginTop: 16 }} onClick={() => copy('amount', String(line.amount))}>
         {copied === 'amount' ? '복사함' : '금액 복사'}
       </button>
+      {copied === 'fail' && <Src>복사 안 됨. 글자를 길게 눌러 복사</Src>}
       {!view && memo && (
         <div className="tl" style={{ marginTop: 12 }}>
           <div className="lr">
             <div className="tx">
-              <div className="t2" style={{ margin: '0 0 2px' }}>{nameOf(line.to)} 의 계좌 메모</div>
+              <div className="t2" style={{ margin: '0 0 2px' }}>{nameOf(line.to)} 계좌 메모</div>
               <div className="t1">{memo}</div>
             </div>
             <button type="button" className="act" onClick={() => copy('account', memo)}>
@@ -418,28 +486,11 @@ export function PaySheet({ line, nameOf, memo, sent, canMark, view, onMark, onUn
   )
 }
 
-/** 지금 달을 링크에 실을 모양으로. 계좌 메모 · 다른 달 · 고정비 설정 · 보냄 표시는 담지 않는다 */
-export function linkDataOf(month: string, house: House, spends: Spend[], carry: Record<string, number> | undefined, balances: Record<string, number>): LinkData {
-  const ids = house.people.filter((p) => !p.hidden || spends.some((s) => s.payer === p.id || (s.shares[p.id] ?? 0) > 0) || (carry?.[p.id] ?? 0) !== 0).map((p) => p.id)
-  const idx = (id: string) => ids.indexOf(id)
-  const rows = personRows(ids, spends, carry)
-  const sorted = [...spends].sort((a, b) => (a.date < b.date ? 1 : -1))
-  return {
-    v: 1,
-    m: month,
-    t: Date.now(),
-    n: ids.map((id) => house.people.find((p) => p.id === id)!.name),
-    tr: minTransfers(balances).filter((t) => idx(t.from) >= 0 && idx(t.to) >= 0).map((t) => [idx(t.from), idx(t.to), t.amount]),
-    pp: rows.map((r) => (r.carry ? [r.paid, r.share, r.carry] : [r.paid, r.share])),
-    sp: packSpends(sorted.filter((s) => idx(s.payer) >= 0).map((s) => ({ date: s.date, what: s.what, category: s.category, amount: s.amount, payer: idx(s.payer), fixed: !!s.fixedId }))),
-  }
-}
-
 /** SH-SHARE 함께 보기 */
-export function ShareSheet({ data, house, onClose }: { data: LinkData; house: House; onClose: () => void }) {
+export function ShareSheet({ data, ids, house, onClose }: { data: LinkData; ids: string[]; house: House; onClose: () => void }) {
   const [state, setState] = useState<'wait' | { fragment: string; summary: boolean } | null>('wait')
   const [withMemo, setWithMemo] = useState(false)
-  const [copied, setCopied] = useState<'' | 'link' | 'text'>('')
+  const [copied, setCopied] = useState<'' | 'link' | 'text' | 'fail'>('')
   useEffect(() => {
     let live = true
     void build(data).then((b) => live && setState(b))
@@ -453,23 +504,23 @@ export function ShareSheet({ data, house, onClose }: { data: LinkData; house: Ho
     if (!withMemo) return undefined
     const out: Record<number, string> = {}
     for (const t of data.tr) {
-      const name = data.n[t[1]]
-      const m = house.people.find((p) => p.name === name)?.memo
+      const m = house.people.find((p) => p.id === ids[t[1]])?.memo
       if (m) out[t[1]] = m
     }
     return out
-  }, [withMemo, data, house])
+  }, [withMemo, data, ids, house])
+  const anyMemo = data.tr.some((t) => house.people.find((p) => p.id === ids[t[1]])?.memo)
   const sd: LinkData = state && state !== 'wait' && state.summary ? { ...data, sp: undefined } : data
   const text = shareText(sd, url, memos)
   const preview = shareText(sd, url ? `${url.slice(0, 44)}…` : '', memos)
   const copy = async (what: 'link' | 'text', t: string) => {
-    if (await copyText(t)) setCopied(what)
+    setCopied((await copyText(t)) ? what : 'fail')
   }
   const summary = state !== 'wait' && state !== null && state.summary
   return (
     <Sheet title="함께 보기" onClose={onClose}>
       {state === 'wait' && <p className="note">링크 만드는 중</p>}
-      {state !== 'wait' && state && !summary && <p className="note" style={{ margin: '2px 0 10px' }}>이번 달 읽기 전용. 쓴 돈 목록까지 담김</p>}
+      {state !== 'wait' && state && !summary && <p className="note" style={{ margin: '2px 0 10px' }}>{monthLabel(data.m)} 읽기 전용. 쓴 돈 목록까지 담김</p>}
       {summary && (
         <Callout style={{ margin: '2px 0 10px' }}>
           <b>링크가 길어 요약만 담김</b>
@@ -486,25 +537,28 @@ export function ShareSheet({ data, house, onClose }: { data: LinkData; house: Ho
       )}
       {state !== 'wait' && state && (
         <>
-          <div className="lnk">{url}</div>
+          <div className={`lnk${copied === 'fail' ? ' all' : ''}`}>{url}</div>
           <button type="button" className="btn ink block" style={{ marginTop: 10 }} onClick={() => copy('link', url)}>
             {copied === 'link' ? '복사함' : summary ? '링크 복사 · 요약만' : '링크 복사'}
           </button>
         </>
       )}
+      {copied === 'fail' && <Src>복사 안 됨. 글자를 길게 눌러 복사</Src>}
       {summary && <Callout style={{ marginTop: 14 }}>링크로도 길면 글 복사로 보내기</Callout>}
       {state !== 'wait' && !summary && <div className="lead">글 복사 미리보기</div>}
       {state !== 'wait' && !summary && <div className="txt">{preview}</div>}
       {state !== 'wait' && (
         <>
-          <div className="tl" style={{ marginTop: 10 }}>
-            <div className="lr">
-              <div className="tx">
-                <div className="t1" style={{ fontSize: 15 }}>글에 계좌 메모 넣기</div>
+          {anyMemo && (
+            <div className="tl" style={{ marginTop: 10 }}>
+              <div className="lr">
+                <div className="tx">
+                  <div className="t1" style={{ fontSize: 15 }}>글에 계좌 메모 넣기</div>
+                </div>
+                <Toggle on={withMemo} onChange={setWithMemo} label="글에 계좌 메모 넣기" />
               </div>
-              <Toggle on={withMemo} onChange={setWithMemo} label="글에 계좌 메모 넣기" />
             </div>
-          </div>
+          )}
           <button type="button" className="btn block" style={{ marginTop: 10 }} onClick={() => copy('text', text)}>
             {copied === 'text' ? '복사함' : '글 복사'}
           </button>

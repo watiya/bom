@@ -14,7 +14,8 @@ export interface ListItem {
 }
 
 export const LIST_KEY = 'bom:shop-list:v1'
-export const LIST_MAX = 30
+/** 품목 수(42)보다 넉넉하게. 모자라면 새로 담을 때 옛 품목이 소리 없이 밀려난다 */
+export const LIST_MAX = 100
 /** 주기 칩. 이 밖의 값은 「직접 입력」 */
 export const CYCLE_CHIPS = [2, 4, 6, 8] as const
 export const CYCLE_MAX = 52
@@ -29,7 +30,8 @@ const defaultStore = (): Store | null => {
   }
 }
 
-const isDate = (v: unknown): v is DateStr => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)
+/** 달력에 있는 날짜만 (2월 31일 같은 값은 거른다) */
+export const isDate = (v: unknown): v is DateStr => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && new Date(`${v}T00:00:00Z`).toJSON()?.slice(0, 10) === v
 const isWeeks = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= CYCLE_MAX
 
 export function loadList(store: Store | null = defaultStore()): ListItem[] {
@@ -73,6 +75,9 @@ export function upsertItem(list: ListItem[], item: ListItem): ListItem[] {
   return list.some((x) => x.id === item.id) ? list.map((x) => (x.id === item.id ? { ...x, ...item, lastBought: item.lastBought ?? x.lastBought } : x)) : [item, ...list].slice(0, LIST_MAX)
 }
 
+/** 시트에서 정한 그대로 담거나 고친다. upsertItem 과 달리 산 날을 비우면 비운 대로 저장 */
+export const putItem = (list: ListItem[], item: ListItem): ListItem[] => upsertItem(list, item).map((x) => (x.id === item.id ? item : x))
+
 export const removeItem = (list: ListItem[], id: string) => list.filter((x) => x.id !== id)
 
 export function addDays(d: DateStr, n: number): DateStr {
@@ -107,3 +112,15 @@ export function rebuyDue(list: ListItem[], today: DateStr, windowDays = 7): { it
 
 /** 「12월 3일」 */
 export const dateLabel = (d: DateStr) => `${+d.slice(5, 7)}월 ${+d.slice(8, 10)}일`
+
+/** 「1월 22일」 · 해가 다르면 「2028년 1월 22일」, 오늘이면 「오늘」, 지났으면 「n일 지남」 */
+export function dueText(next: DateStr, today: DateStr): string {
+  const left = daysBetween(today, next)
+  if (left < 0) return `${-left}일 지남`
+  if (left === 0) return '오늘'
+  return next.slice(0, 4) === today.slice(0, 4) || left < 180 ? dateLabel(next) : `${next.slice(0, 4)}년 ${dateLabel(next)}`
+}
+
+/** 다시 살 때가 가까운 순. 날짜를 못 세는 것은 뒤에, 담은 순서대로 */
+export const byDue = (list: ListItem[], today: DateStr): ListItem[] =>
+  [...list].sort((a, b) => (daysLeft(a, today) ?? Infinity) - (daysLeft(b, today) ?? Infinity) || 0)

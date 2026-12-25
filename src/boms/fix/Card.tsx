@@ -1,13 +1,15 @@
 // FX-CARD 증상 카드 (위험 상태 포함) + FX-PAY 누가 내나(카드 안 칸). 시안 fix/FX-CARD.html · FX-PAY.html
+import { enc } from '../../lib/text'
 import { useState, type ReactNode } from 'react'
 import { Link, navigate } from '../../router'
 import { BomFrame } from '../shared'
 import { Act, Btn, Callout, Empty, Opts, Src } from '../../ui'
 import { CONTRACT_LABEL, CONTRACT_ORDER, showsLease, type Contract, type HomeData } from '../../lib/home'
-import { setHome, useHome } from '../../lib/store'
+import { setHome, useHome, useStoreVersion } from '../../lib/store'
 import { symptoms, type Symptom } from './data'
-import { EQUIPMENT_HINT, GROUP_LABEL, payMode, priceText, signalOf, smsHref, startsInDanger, telHref, vendorSearchHref } from './logic'
-import { Spacer, Steps, artSrc } from './parts'
+import { CONTRACT_NOTE, GROUP_LABEL, dangerCalls, payMode, priceText, signalOf, smsHref, spotFor, startsInDanger, telHref, vendorSearchHref } from './logic'
+import { SPOTS, loadEquipment, spotFilled, spotSub } from './equipment'
+import { Spacer, Steps, artSrc, keep, kept } from './parts'
 
 const contractItems = CONTRACT_ORDER.map((id) => ({ id, label: CONTRACT_LABEL[id] }))
 
@@ -41,31 +43,31 @@ function Intro({ s }: { s: Symptom }) {
   )
 }
 
-/** 위험 상태: 전화 안내만 (관리실 · 119 · 집주인) */
+/** 위험 상태: 전화 안내만 (관리실 · 자료의 긴급 번호 · 집주인). 번호가 없는 줄은 아래로 */
 function Danger({ s, home, onSafe }: { s: Symptom; home: HomeData; onSafe: () => void }) {
-  const call = (label: string, phone: string, noLabel: string) => {
-    const href = telHref(phone)
-    return href ? (
-      <a className="btn" href={href}>
-        {label} <small>{phone}</small>
-      </a>
-    ) : (
-      <button type="button" className="btn" onClick={() => navigate('/home')}>
-        {label} <small>{noLabel}</small>
-      </button>
-    )
-  }
+  const rows = [
+    { label: '관리실', phone: home.mgmt },
+    ...dangerCalls(s).map((c) => ({ label: c.label.replace(/\(.*\)$/, ''), phone: c.tel })),
+    ...(showsLease(home) ? [{ label: '집주인', phone: home.landlord }] : []),
+  ]
+  const ready = rows.filter((x) => telHref(x.phone))
+  const missing = rows.filter((x) => !telHref(x.phone))
   return (
     <>
       <div className="hero dk" role="alert">
         <span className="k">이럴 땐 바로 전화</span>
         <div className="t">{signalOf(s)}</div>
         <div className="calls">
-          {call('관리실', home.mgmt, '번호 넣기')}
-          <a className="btn" href="tel:119">
-            119 화재·구조 <small>전화</small>
-          </a>
-          {showsLease(home) && call('집주인', home.landlord, '번호 넣기')}
+          {ready.map((x) => (
+            <a className="btn" key={x.label} href={telHref(x.phone)}>
+              {x.label} <small>{x.label.includes(x.phone) ? '전화' : x.phone}</small>
+            </a>
+          ))}
+          {missing.map((x) => (
+            <button type="button" className="btn" key={x.label} onClick={() => navigate('/home')}>
+              {x.label} <small>번호 넣기</small>
+            </button>
+          ))}
         </div>
       </div>
       <Spacer />
@@ -74,6 +76,24 @@ function Danger({ s, home, onSafe }: { s: Symptom; home: HomeData; onSafe: () =>
       </Btn>
       <Src>위험 해소 전까지 아래 안내는 숨김</Src>
     </>
+  )
+}
+
+/** 이 증상에서 볼 설비 한 줄. 남겨 둔 위치를 바로 보여 줌 */
+function SpotRow({ s }: { s: Symptom }) {
+  const id = spotFor(s)
+  if (!id) return null
+  const spot = loadEquipment()[id]
+  const name = SPOTS.find((x) => x.id === id)!.label
+  const on = spotFilled(spot)
+  return (
+    <Link to={`/fix/equipment?spot=${id}`} className="tr nav spot">
+      <div className="tx">
+        <div className="t1">우리 집 {name}</div>
+        <div className={`t2${on ? ' pre' : ''}`}>{on ? spotSub(id, spot) + (spot.hasPhoto && spotSub(id, spot) !== '사진만 있음' ? ' · 사진 있음' : '') : '남겨 둔 위치 없음'}</div>
+      </div>
+      {on ? <span className="go">›</span> : <span className="act">넣기</span>}
+    </Link>
   )
 }
 
@@ -92,26 +112,40 @@ function Section({ title, children, id }: { title: string; children: ReactNode; 
 function Pay({ s, home }: { s: Symptom; home: HomeData }) {
   const [skipped, setSkipped] = useState(false)
   const [changing, setChanging] = useState(false)
+  const [pickedOwn, setPickedOwn] = useState(false)
+  const [copied, setCopied] = useState<'ok' | 'no' | null>(null)
   const mode = changing ? 'ask' : payMode(home.contract, skipped)
-  if (mode === 'own') return null
+  // 자가는 칸 전체 숨김. 여기서 막 고른 때만 왜 사라졌는지 한 줄
+  if (mode === 'own')
+    return pickedOwn ? (
+      <p className="src" role="status">
+        자가로 저장해 「누가 내나」 숨김. 바꾸기는 우리 집에서
+      </p>
+    ) : null
   const choose = (c: Contract | null) => {
-    if (!c) return
-    setHome({ ...home, contract: c })
+    if (c) setHome({ ...home, contract: c })
+    setPickedOwn(c === 'own')
     setChanging(false)
   }
+  const copy = () =>
+    Promise.resolve()
+      .then(() => navigator.clipboard.writeText(s.payer.message))
+      .then(() => setCopied('ok'))
+      .catch(() => setCopied('no'))
+  const note = home.contract ? CONTRACT_NOTE[home.contract] : undefined
   if (mode === 'ask')
     return (
       <Section title="누가 내나" id="pay">
         <Callout>
           <b>계약 유형 고르기</b>
           <br />
-          유형에 맞춰 부담 기준을 보여 줌
+          세입자면 부담 기준과 집주인 문자 초안을 보여 줌. 자가면 이 칸을 숨김
         </Callout>
         <Spacer />
         <Opts items={contractItems} on={changing ? home.contract : null} onPick={choose} />
         <Spacer />
-        <Btn block onClick={() => (setSkipped(true), setChanging(false))}>
-          건너뛰기
+        <Btn block onClick={() => (changing ? setChanging(false) : setSkipped(true))}>
+          {changing ? '그대로 두기' : '건너뛰기'}
         </Btn>
         <Src>고른 유형은 우리 집에 저장</Src>
       </Section>
@@ -135,7 +169,24 @@ function Pay({ s, home }: { s: Symptom; home: HomeData }) {
         <b>일반 기준</b>
         <br />
         {s.payer.rule}
+        {note && (
+          <>
+            <br />
+            <br />
+            <b>전세권 등기를 한 집</b>
+            <br />
+            {note.text}
+          </>
+        )}
       </Callout>
+      {note && (
+        <p className="src">
+          <a href={note.url} target="_blank" rel="noreferrer">
+            {note.label}
+          </a>{' '}
+          · 확인 {note.checkedAt}
+        </p>
+      )}
       <Spacer />
       <div className="tl wrap">
         <div className="lr">
@@ -154,17 +205,34 @@ function Pay({ s, home }: { s: Symptom; home: HomeData }) {
       <div className="sub-k">집주인 문자 초안</div>
       <div className="quote">{s.payer.message}</div>
       <Spacer />
-      <a className="btn pri block" href={smsHref(home.landlord, s.payer.message)}>
-        문자 보내기
-      </a>
+      <div className="btnrow">
+        <a className="btn pri" href={smsHref(home.landlord, s.payer.message)}>
+          문자 보내기
+        </a>
+        <Btn onClick={copy}>{copied === 'ok' ? '복사함' : '복사'}</Btn>
+      </div>
+      <p className="src" role="status">
+        {copied === 'no' ? '복사하지 못함. 초안을 길게 눌러 복사' : telHref(home.landlord) ? '○○호는 우리 집 호수로 고쳐 보내기' : '집주인 번호 없음. 문자 화면에서 받는 사람 고르기'}
+      </p>
     </Section>
   )
 }
 
 function CardBody({ s }: { s: Symptom }) {
   const home = useHome()
-  const [danger, setDanger] = useState(startsInDanger(s))
+  useStoreVersion()
+  // 새로 열면 위험 상태로 시작, 설비를 보고 뒤로 온 때는 고른 상태 그대로
+  const [danger, setDangerState] = useState(kept<boolean>('danger') ?? startsInDanger(s))
   const [stopped, setStopped] = useState(false)
+  const setDanger = (v: boolean) => {
+    setDangerState(v)
+    keep({ danger: v })
+    window.scrollTo(0, 0)
+  }
+  const stop = () => {
+    setStopped(!stopped)
+    if (!stopped) document.getElementById('call')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' })
+  }
   return (
     <BomFrame bom="fix" back="뒤로" title={s.title} right={<span className="tag">{GROUP_LABEL[s.group]}</span>}>
       <Intro s={s} />
@@ -185,15 +253,7 @@ function CardBody({ s }: { s: Symptom }) {
           <Section title="지금 할 일">
             <div className="tl stp">
               <Steps steps={s.now} />
-              <Link to="/fix/equipment" className="tr nav" >
-                <div className="tx">
-                  <div className="t1" style={{ fontWeight: 600 }}>
-                    우리 집 설비 보기
-                  </div>
-                  <div className="t2">{EQUIPMENT_HINT[s.group]}</div>
-                </div>
-                <span className="go">›</span>
-              </Link>
+              <SpotRow s={s} />
             </div>
           </Section>
           <Section title="직접 해 보기">
@@ -216,15 +276,13 @@ function CardBody({ s }: { s: Symptom }) {
           </Section>
           <Section title="멈출 때">
             <p className="note" style={{ marginTop: -4 }}>
-              해당하면 아래 부를 사람으로
+              해당하면 누르기. 부를 사람과 시세로 이동
             </p>
             <div className="tl wrap">
-              <div className="tr btn-row" role="checkbox" aria-checked={stopped} tabIndex={0} onClick={() => setStopped(!stopped)} onKeyDown={(e) => e.key === ' ' && setStopped(!stopped)}>
+              <button type="button" className="tr btn-row" role="checkbox" aria-checked={stopped} onClick={stop}>
                 <span className={`ck${stopped ? ' on' : ''}`} />
-                <div className="tx">
-                  <div className="t1">{s.diy.stopIf}</div>
-                </div>
-              </div>
+                <span className="tx t1">{s.diy.stopIf}</span>
+              </button>
             </div>
           </Section>
           <Section title="부를 사람 · 시세" id="call">
@@ -232,15 +290,15 @@ function CardBody({ s }: { s: Symptom }) {
               <div className="tr">
                 <div className="tx">
                   <div className="t1">관리실</div>
-                  <div className="t2">{home.mgmt || '번호 없음'}</div>
+                  <div className="t2">{telHref(home.mgmt) ? home.mgmt : '번호 없음'}</div>
                 </div>
-                <CallAct phone={home.mgmt} noLabel="관리실 번호 넣기" />
+                <CallAct phone={home.mgmt} noLabel="번호 넣기" />
               </div>
               {showsLease(home) && (
                 <div className="tr">
                   <div className="tx">
                     <div className="t1">집주인</div>
-                    <div className="t2">{home.landlord || '번호 없음'}</div>
+                    <div className="t2">{telHref(home.landlord) ? home.landlord : '번호 없음'}</div>
                   </div>
                   <CallAct phone={home.landlord} noLabel="번호 넣기" />
                 </div>
@@ -265,10 +323,20 @@ function CardBody({ s }: { s: Symptom }) {
               ))}
             </div>
             <Src>업체마다 폭이 큼. 범위로만 참고</Src>
+            {s.pro.ask.length > 0 && (
+              <>
+                <div className="sub-k">견적 받을 때 물어볼 것</div>
+                <ul className="tl asks">
+                  {s.pro.ask.map((x) => (
+                    <li key={x}>{x}</li>
+                  ))}
+                </ul>
+              </>
+            )}
           </Section>
           <Pay s={s} home={home} />
           <Spacer />
-          <Btn kind="line" block to={`/fix/log?new=${encodeURIComponent(s.id)}`}>
+          <Btn kind="line" block to={`/fix/log?new=${enc(s.id)}`}>
             고친 기록에 남기기
           </Btn>
           <div className="sub-k">출처 · 기준일</div>

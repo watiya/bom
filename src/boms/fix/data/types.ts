@@ -1,6 +1,6 @@
-// 증상 카드 데이터 구조 (묶음은 물 · 전기 · 난방 셋)
+// 증상 카드 데이터 구조 (묶음은 물 · 전기 · 난방 · 문 · 벽 다섯)
 
-export type Group = 'water' | 'electric' | 'heating'
+export type Group = 'water' | 'electric' | 'heating' | 'door' | 'wall'
 
 export interface Source {
   label: string // 예: "한국전력 고객센터 안내"

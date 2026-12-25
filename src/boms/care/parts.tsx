@@ -35,13 +35,20 @@ export function CareFrame({ on, right = <AddBtn />, children }: { on: (typeof TA
   )
 }
 
-export const Chk = ({ on, dash, onClick, label }: { on?: boolean; dash?: boolean; onClick?: (e: MouseEvent<HTMLSpanElement>) => void; label: string }) => (
-  <span className="slot">
-    <span className={`chk${on ? ' on' : ''}${dash ? ' dash' : ''}`} role="checkbox" aria-checked={!!on} aria-label={label} onClick={onClick}>
-      {on && <Icon name="check" />}
+/** 처리 칸. 누를 수 있으면 44px 단추, 아니면 그림만 */
+export const Chk = ({ on, dash, onClick, label }: { on?: boolean; dash?: boolean; onClick?: (e: MouseEvent<HTMLButtonElement>) => void; label?: string }) => (
+  onClick ? (
+    <button type="button" className="slot" role="checkbox" aria-checked={!!on} aria-label={label} onClick={onClick}>
+      <Mark on={on} />
+    </button>
+  ) : (
+    <span className="slot" aria-hidden="true">
+      <Mark on={on} dash={dash} />
     </span>
-  </span>
+  )
 )
+
+const Mark = ({ on, dash }: { on?: boolean; dash?: boolean }) => <span className={`chk${on ? ' on' : ''}${dash ? ' dash' : ''}`}>{on && <Icon name="check" />}</span>
 
 export interface RowOpts {
   row: CareRow
@@ -58,29 +65,31 @@ export interface RowOpts {
 /** 다가오는 일 줄 한 줄 */
 export function UpRow({ row, today, rcv, expiry, onOpen, onCheck, onReceived }: RowOpts) {
   const lease = row.kind === 'lease'
+  const shop = row.kind === 'shop'
   const left = leftLabel(row.days)
-  const when = row.done ? (row.next ? `다음 ${fmtDate(row.next, today)}` : '') : lease ? (expiry ? fmtDate(expiry, today) : '') : left
+  const when = row.done ? (row.next ? `다음 ${fmtDate(row.next, today)}` : '') : lease && row.days === 0 ? '지금' : left
   return (
     <div className={`tr${row.done ? ' dn' : ''}`} onClick={onOpen} style={{ cursor: 'pointer' }}>
-      {lease ? (
+      {lease || shop ? (
         <span className="slot">
           <span className="ibadge" style={{ ['--bg-i' as string]: 'var(--point-soft)', ['--ci' as string]: 'var(--point-ink)' }}>
-            <Icon name="home" />
+            <Icon name={shop ? 'sp' : 'home'} />
           </span>
         </span>
       ) : (
         <Chk on={row.done} dash={rcv && !row.done} label={row.done ? `${row.title} 되돌리기` : `${row.title} 했음`} onClick={rcv && !row.done ? undefined : stop(onCheck)} />
       )}
-      <div className="tx">
+      <button type="button" className="tx" onClick={stop(onOpen)}>
         <div className="t1">{row.title}</div>
         <div className="tags">
           {row.tag && <span className="tag">{row.tag}</span>}
-          {rcv && !row.done && <span className="tag">{left}</span>}
+          {lease && expiry && <span className="tag">만기일 {fmtDate(expiry, today)}</span>}
+          {rcv && !row.done && <span className={row.days < 0 ? 'late' : 'tag'}>{left}</span>}
         </div>
-      </div>
-      {lease ? (
+      </button>
+      {lease || shop ? (
         <>
-          <span className="when">{when}</span>
+          <span className={shop && row.days < 0 ? 'late' : 'when'}>{when}</span>
           <span className="go">›</span>
         </>
       ) : rcv && !row.done ? (

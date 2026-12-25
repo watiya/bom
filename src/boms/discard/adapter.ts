@@ -2,6 +2,7 @@
 // 값 표와 배출 요일 표(공공데이터 15114146 · 15025450)는 아직 받지 않았다. tables.ts 가 비어 있는 동안 어댑터는 「자료 없음」으로 답하고 화면이 그 상태를 그린다.
 // 표를 받으면 tables.ts 에 채우기만 하면 되고 화면 쪽은 그대로다.
 import { DAY_TABLES, FEE_TABLES } from './tables'
+import { REGION_URL } from './data'
 
 export interface Area {
   sido: string
@@ -50,6 +51,14 @@ export function sidoShort(s: string): string {
   return t.replace(/시$/, '')
 }
 
+// 지역별 안내 쪽의 시도 자리 표시(id). 2026-12-25 에 연 쪽에서 옮김
+export const SIDO_LIST = ['서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종', '경기', '강원', '충북', '충남', '전북', '전남', '경북', '경남', '제주']
+/** 구청 안내로 가는 길: 누리집 지역별 안내. 동네를 알면 그 시도 자리로 바로 내려간다 */
+export function regionUrl(area: Pick<Area, 'sido'> | null): string {
+  const i = area ? SIDO_LIST.indexOf(sidoShort(area.sido)) : -1
+  return i < 0 ? REGION_URL : `${REGION_URL}#city${String(i + 1).padStart(2, '0')}`
+}
+
 /** 표를 찾는 키: 줄인 시도 + 공백 뺀 시군구 */
 export const areaKey = (a: Pick<Area, 'sido' | 'sigungu'>): string => `${sidoShort(a.sido)}|${a.sigungu.replace(/\s+/g, '')}`
 
@@ -57,6 +66,10 @@ export function feeLookup(area: Area | null, tables: Record<string, FeeTable> = 
   const t = area ? tables[areaKey(area)] : undefined
   return t && t.rows.length > 0 ? { status: 'ok', data: t } : { status: 'nodata' }
 }
+
+/** 수수료 표 · 요일 표를 하나라도 받았나. 하나도 없으면 「동네 고르면 값 표시」 같은 약속을 하지 않는다 */
+export const hasFeeTables = () => Object.keys(FEE_TABLES).length > 0
+export const hasDayTables = () => Object.keys(DAY_TABLES).length > 0
 
 export function dayLookup(area: Area | null, tables: Record<string, DayTable> = DAY_TABLES): Lookup<DayTable> {
   const t = area ? tables[areaKey(area)] : undefined

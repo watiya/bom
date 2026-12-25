@@ -1,11 +1,13 @@
 // SL-EX 쓴 돈: 이번 달 쓴 돈 목록 · 사람 걸러 보기 · 고치기 · 밀어서 지우기
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Btn, Dialog, Empty, Src } from '../../ui'
+import { dropQuery } from '../../router'
 import { BomFrame } from '../shared'
-import { removeSpend, reopenMonth } from './store'
-import { fmt, won, type Category, type Spend } from './calc'
+import { removeSpend, reopenMonth, setViewMonth } from './store'
+import { fmt, monthOf, won, type Category, type Spend } from './calc'
+import { todayStr } from '../../lib/services'
 import { AddButton, ClosedTags, MonthBar, Seg, dateLabel, monthLabel, useNeedHouse, useSplit } from './parts'
-import { SpendSheet, type Prefill } from './Sheets'
+import { SpendSheet, modeLabel, type Prefill } from './Sheets'
 
 type Sheet = null | { t: 'new'; prefill?: Prefill } | { t: 'edit'; spend: Spend }
 
@@ -20,13 +22,19 @@ function useIncoming(): Prefill | null {
   return ref.current
 }
 
-function SwipeRow({ onTap, onSwipe, disabled, children }: { onTap: () => void; onSwipe: () => void; disabled: boolean; children: React.ReactNode }) {
+function SwipeRow({ onTap, onSwipe, disabled, children }: { onTap: () => void; onSwipe: () => void; disabled: boolean; children: ReactNode }) {
   const start = useRef<{ x: number; y: number } | null>(null)
   const moved = useRef(false)
   return (
     <div
       className="tr"
       role={disabled ? undefined : 'button'}
+      tabIndex={disabled ? undefined : 0}
+      onKeyDown={(e) => {
+        if (disabled || (e.key !== 'Enter' && e.key !== ' ')) return
+        e.preventDefault()
+        onTap()
+      }}
       style={{ cursor: disabled ? 'default' : 'pointer', touchAction: 'pan-y' }}
       onPointerDown={(e) => {
         start.current = { x: e.clientX, y: e.clientY }
@@ -62,8 +70,11 @@ export default function Ex() {
   const none = useNeedHouse(house)
   useEffect(() => {
     // 한 번 쓴 주소 꼬리표는 걷어 새로고침해도 시트가 다시 열리지 않게 한다
-    if (incoming && house) window.history.replaceState({}, '', '/split/ex')
-  }, [incoming, house])
+    if (!incoming || !house) return
+    dropQuery()
+    // 산 날은 오늘이라, 다른 달을 보던 중이어도 이번 달로 돌린다
+    setViewMonth(monthOf(todayStr()))
+  }, [incoming, !house])
   if (none || !house) return null
   const label = month === thisMonth ? '이번 달' : monthLabel(month)
   const list = who ? view.spends.filter((s) => s.payer === who) : view.spends
@@ -107,6 +118,7 @@ export default function Ex() {
               </button>
             ))}
           </div>
+          {list.length === 0 && <Empty title={`${nameOf(who)} 낸 돈 없음`} sub={`${label} 다른 사람이 낸 돈은 전체에서 보기`} />}
           {groups.map(([date, rows]) => (
             <div key={date}>
               <div className="grp">{dateLabel(date)}</div>
@@ -120,6 +132,7 @@ export default function Ex() {
                       </div>
                       <div className="t2">
                         낸 사람 <b>{nameOf(s.payer)}</b>
+                        {s.mode.kind !== 'default' && ` · ${modeLabel(s.mode, house)}`}
                       </div>
                     </div>
                     <b className="amt" style={{ fontSize: 16 }}>
@@ -134,18 +147,18 @@ export default function Ex() {
           {!view.closed && <AddButton onClick={() => setSheet({ t: 'new' })} />}
           {!view.closed && <Src>줄 누르면 고치기 · 밀어서 지우기</Src>}
           {view.closed && (
-            <Btn kind="line" block onClick={() => reopenMonth(month)}>
+            <button type="button" className="btn block" style={{ marginTop: 14 }} onClick={() => reopenMonth(month)}>
               마감 풀기
-            </Btn>
+            </button>
           )}
         </>
       )}
       {sheet && <SpendSheet house={house} spends={spends} edit={sheet.t === 'edit' ? sheet.spend : undefined} prefill={sheet.t === 'new' ? sheet.prefill : undefined} onClose={() => setSheet(null)} />}
       {del && (
         <Dialog title="쓴 돈 지우기" text={`${del.what} ${won(del.amount)}`} onClose={() => setDel(null)}>
-          <Btn onClick={() => setDel(null)}>닫기</Btn>
+          <Btn onClick={() => setDel(null)}>취소</Btn>
           <Btn
-            kind="ink"
+            kind="danger"
             onClick={() => {
               removeSpend(del.id)
               setDel(null)

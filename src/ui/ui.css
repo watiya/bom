@@ -3,7 +3,11 @@
 html{background:#cfcfcf}
 body{font-family:"Pretendard Variable","Pretendard","Apple SD Gothic Neo",sans-serif;color:var(--ink);font-size:16px;line-height:1.45;-webkit-font-smoothing:antialiased}
 button{font:inherit;color:inherit;background:none;border:0;padding:0}
-.app{position:relative;width:min(390px,100%);min-height:844px;margin:0 auto;background:var(--bg);padding-bottom:112px}
+.app{position:relative;width:min(390px,100%);min-height:100dvh;margin:0 auto;background:var(--bg);padding-bottom:calc(96px + var(--tab-b))}
+html{--tab-b:max(16px,env(safe-area-inset-bottom))}
+html.locked{overflow:hidden}
+/* 하단 탭 뒤 글자가 비쳐 겹치지 않게, 탭 자리만 바탕색으로 덮고 위쪽으로 풀어 준다. 탭 모양은 그대로 */
+.app:not(.no-tab)::after{content:"";position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:min(390px,100%);height:calc(92px + var(--tab-b));background:linear-gradient(to top,var(--bg) calc(56px + var(--tab-b)),transparent);pointer-events:none;z-index:4}
 .app.no-tab{padding-bottom:40px}
 .body{padding:0 16px}
 h1{font-size:28px;line-height:1.25;font-weight:700;margin:8px 0 6px;letter-spacing:-.01em}
@@ -18,29 +22,31 @@ h2{font-size:18px;font-weight:700;line-height:24px}
 .grp i{font-style:normal;font-weight:500;color:var(--mute)}
 
 /* 값 자리 */
-.ph{display:inline-block;color:#8a8a8a;border-bottom:1.5px dashed #b5b5b5;line-height:1.15}
+.ph{display:inline-block;color:var(--mute);border-bottom:1.5px dashed #b5b5b5;line-height:1.15}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--c);display:inline-block;flex:none}
 .dot.off{background:transparent;border:1.5px solid var(--c)}
 .go{color:#9a9a9a;font-size:20px;line-height:1;flex:none;width:30px;text-align:center}
 
 /* 1. 메인 머리줄 */
 .hd{height:64px;padding:16px 16px 8px;display:flex;align-items:center;justify-content:space-between}
-.logo{display:flex;align-items:center;gap:7px;font-family:"Jua","Pretendard",sans-serif;font-size:27px;line-height:1;color:var(--ink)}
+.logo{display:flex;align-items:center;gap:7px;color:var(--ink)}
 .logo svg{display:block}
 .home{height:36px;padding:0 14px 0 11px;border-radius:999px;background:#fff;box-shadow:var(--sh-line);font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:6px;color:var(--ink);text-decoration:none}
 .home .i{width:18px;height:18px}
 
 /* 2. 봄 화면 머리줄 : 왼쪽 뒤로 · 가운데 이름 · 오른쪽 자리 */
-.hd.sub{display:grid;grid-template-columns:1fr auto 1fr;gap:8px}
+.hd.sub{display:grid;grid-template-columns:minmax(max-content,1fr) minmax(0,auto) minmax(max-content,1fr);gap:8px}
 .hd.sub .hb{justify-self:start;height:36px;padding:0 12px 0 6px;border-radius:999px;font-size:15px;font-weight:600;display:inline-flex;align-items:center;gap:0;color:var(--ink)}
 .hd.sub .hb .i{width:20px;height:20px}
-.hd.sub .ttl{font-size:17px;font-weight:700;display:flex;align-items:center;gap:7px;white-space:nowrap}
+.hd.sub .ttl{font-size:17px;font-weight:700;display:flex;align-items:center;gap:7px;white-space:nowrap;min-width:0}
+.hd.sub .ttl>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.hd.sub .ttl .i{flex:none}
 .hd.sub .ttl .i{width:20px;height:20px;color:var(--point-ink)}
 .hd.sub .hr{justify-self:end;display:flex;align-items:center;gap:6px}
 .hd.sub .hr .btn{height:36px}
 
 /* 3. 하단 탭 (떠 있는 검은 막대) */
-.tab{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);width:min(366px,calc(100% - 24px));height:68px;border-radius:34px;background:rgba(23,23,23,.92);display:flex;padding:6px;box-shadow:var(--sh-tab);z-index:5}
+.tab{position:fixed;bottom:var(--tab-b);left:50%;transform:translateX(-50%);width:min(366px,calc(100% - 24px));height:68px;border-radius:34px;background:rgba(23,23,23,.92);display:flex;padding:6px;box-shadow:var(--sh-tab);z-index:5}
 .tab.static{position:relative;bottom:auto;left:auto;transform:none;margin:0;width:100%}
 .tab .t{flex:1;position:relative;z-index:1;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:rgba(255,255,255,.55);font-size:11px;font-weight:500;white-space:nowrap;text-decoration:none}
 .tab .t>*{position:relative}
@@ -65,7 +71,9 @@ h2{font-size:18px;font-weight:700;line-height:24px}
 .pill{flex:none;height:38px;padding:0 16px;border-radius:999px;background:#fff;box-shadow:var(--sh-line);font-size:15px;font-weight:500;color:var(--ink);display:inline-flex;align-items:center;white-space:nowrap;text-decoration:none}
 .pill.on{background:var(--ink);color:#fff;font-weight:600}
 .pill.sm{height:30px;padding:0 12px;font-size:13px}
-.search{height:52px;border-radius:999px;background:#fff;box-shadow:var(--sh-line);display:flex;align-items:center;gap:10px;padding:0 18px;color:#8a8a8a;font-size:16px;margin-bottom:14px}
+/* 흰 면 위의 고르지 않은 칩은 옅은 면 + 옅은 선 */
+:is(.tl,.card,.callout,.empty,.blk) .pill:not(.on){background:var(--n100);box-shadow:inset 0 0 0 1px var(--line)}
+.search{height:52px;border-radius:999px;background:#fff;box-shadow:var(--sh-line);display:flex;align-items:center;gap:10px;padding:0 18px;color:var(--mute);font-size:16px;margin-bottom:14px}
 .search .i{width:20px;height:20px;color:var(--mute)}
 .tag{display:inline-flex;align-items:center;height:24px;padding:0 9px;border-radius:999px;background:var(--n100);font-size:12px;font-weight:500;color:var(--sub);white-space:nowrap}
 .tag.pt{background:var(--point-soft);color:var(--point-ink);font-weight:600}
@@ -101,21 +109,30 @@ h2{font-size:18px;font-weight:700;line-height:24px}
 /* 10. 블록 (메인 격자) */
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .blk{background:#fff;border-radius:16px;box-shadow:var(--sh-card);padding:14px;min-height:112px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;color:inherit}
-.used .blk{min-height:140px}
+.used .blk{min-height:96px}
 .blk .n{display:flex;align-items:center;gap:7px;font-size:17px;font-weight:700;line-height:1.2}
 .blk .m{font-size:14px;color:var(--sub);line-height:1.4;margin-top:7px}
 .blk .m b{color:var(--ink);font-weight:600}
 .blk .f{font-size:12px;font-weight:500;color:var(--mute)}
+/* 값이 있는 블록: 「전체 보기」를 이름 줄 오른쪽으로 올려 아래 빈 줄을 없앤다. 좁은 폰은 꺾쇠만 */
+.used .blk{position:relative;justify-content:flex-start}
+.used .blk.dash{justify-content:center}
+.used .blk .f{position:absolute;top:16px;right:12px}
+@media (max-width:374px){.used .blk .f span{display:none}.used .blk .f{font-size:16px;line-height:1;top:15px}}
 .blk .off-l{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--mute);margin-top:5px;line-height:1.3}
 .blk.dash{background:transparent;box-shadow:none;border:1.5px dashed var(--line2);align-items:center;justify-content:center;color:var(--sub);font-size:15px;font-weight:600}
 
 /* 11. 시트 틀 (스크림 · 손잡이 · 닫기) */
-.scrim{position:fixed;inset:0;background:rgba(10,13,20,.38);z-index:10}
-.sheet{position:fixed;left:50%;transform:translateX(-50%);width:min(390px,100%);bottom:0;max-height:760px;overflow:hidden;background:var(--bg);border-radius:24px 24px 0 0;box-shadow:var(--sh-float);z-index:11;padding:8px 16px 28px}
+.scrim{position:fixed;inset:0;background:rgba(10,13,20,.38);z-index:11}/* 시트와 같은 층: 나중에 뜬 것이 앞의 시트까지 덮는다 */
+.sheet{position:fixed;left:50%;transform:translateX(-50%);width:min(390px,100%);bottom:0;max-height:min(760px,calc(100dvh - 24px));display:flex;flex-direction:column;overflow:hidden;background:var(--bg);border-radius:24px 24px 0 0;box-shadow:var(--sh-float);z-index:11;padding:8px 16px max(24px,env(safe-area-inset-bottom));outline:0}
+.sheet>*{flex:none}
+.sheet>.sheet-b.sheet-b{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:0 -16px;padding:4px 16px 4px;scrollbar-width:none}
+.sheet>.sheet-b.sheet-b:last-child{margin-bottom:calc(-1*max(24px,env(safe-area-inset-bottom)));padding-bottom:calc(4px + max(24px,env(safe-area-inset-bottom)))}
+.sheet-b::-webkit-scrollbar{display:none}
 .grab{width:36px;height:4px;border-radius:2px;background:var(--line2);margin:0 auto 12px}
-.sheet-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.sheet-h{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:2px}
 .sheet-h .btn{height:36px}
-.sheet .foot{display:flex;gap:8px;margin-top:18px}
+.sheet .foot{display:flex;gap:8px;margin-top:14px}
 .sheet .foot .btn{flex:1}
 
 /* 12. 빈 상태 */
@@ -144,7 +161,7 @@ h2{font-size:18px;font-weight:700;line-height:24px}
 /* 16. 입력칸 · 숫자 입력 */
 .field{margin-top:14px}
 .field>label{display:block;font-size:13px;font-weight:600;color:var(--sub);margin-bottom:6px}
-.inp{height:52px;border-radius:14px;background:#fff;box-shadow:var(--sh-line);border:1.5px solid transparent;padding:0 16px;display:flex;align-items:center;font-size:16px;color:#8a8a8a}
+.inp{height:52px;border-radius:14px;background:#fff;box-shadow:var(--sh-line);border:1.5px solid transparent;padding:0 16px;display:flex;align-items:center;font-size:16px;color:var(--mute)}
 .inp.focus{border-color:var(--ink)}
 .inp.val{color:var(--ink)}
 .inp .ph{margin:0}
@@ -174,10 +191,10 @@ h2{font-size:18px;font-weight:700;line-height:24px}
 .lr .v{font-size:14px;color:var(--sub);flex:none}
 
 /* 20. 순서 줄 + 경계선 (봄 편집) */
-.er{display:flex;align-items:center;gap:8px;padding:6px 12px;min-height:58px;background:#fff;border-radius:16px;box-shadow:var(--sh-card)}
+.er{display:flex;align-items:center;gap:8px;padding:4px 12px;min-height:64px;background:#fff;border-radius:16px;box-shadow:var(--sh-card)}
 .er+.er,.er-w+.er-w{margin-top:8px}
 .er.off{min-height:52px}
-.er .grip{width:14px;height:22px;flex:none;background:radial-gradient(circle,#a9a9a9 1.6px,transparent 1.8px) 0 0/7px 7px;opacity:.9}
+.er .grip{position:relative;width:14px;height:22px;flex:none;background:radial-gradient(circle,#a9a9a9 1.6px,transparent 1.8px) 0 0/7px 7px;opacity:.9}
 .er .no{width:12px;font-size:13px;color:var(--mute);text-align:center;font-variant-numeric:tabular-nums;flex:none}
 .er .tx{flex:1;min-width:0;margin-left:2px}
 .er .t1{font-size:16px;font-weight:700;line-height:1.25}
@@ -200,7 +217,7 @@ h2{font-size:18px;font-weight:700;line-height:24px}
 .offrow{margin-top:14px;background:#fff;border-radius:16px;box-shadow:var(--sh-card);overflow:hidden}
 .offrow .hdr{display:flex;align-items:center;gap:10px;padding:14px 12px 14px 16px;min-height:56px}
 .offrow .hdr .t1{font-size:15px;font-weight:600}
-.offrow .hdr .t2{display:flex;gap:12px;align-items:center;font-size:13px;color:var(--sub);margin-top:2px}
+.offrow .hdr .t2{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:center;font-size:13px;color:var(--sub);margin-top:2px}
 .offrow .hdr .t2 span{display:inline-flex;align-items:center;gap:5px}
 .offrow .hdr .tx{flex:1}
 .offrow .hdr .go{transition:transform .2s}
@@ -216,9 +233,9 @@ h2{font-size:18px;font-weight:700;line-height:24px}
 .callout.soft{background:var(--point-soft);box-shadow:none;color:var(--point-ink);font-weight:600}
 
 /* 가운데 알림창 (확인 한 번) */
-.dlg{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(300px,calc(100% - 32px));background:#fff;border-radius:24px;box-shadow:var(--sh-float);z-index:11;padding:24px 20px 16px;text-align:center}
+.dlg{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(300px,calc(100% - 32px));background:#fff;border-radius:24px;box-shadow:var(--sh-float);z-index:11;padding:24px 20px 16px;text-align:center;outline:0}
 .dlg .t1{font-size:18px;font-weight:700}
-.dlg .t2{font-size:14px;color:var(--sub);margin-top:6px;line-height:1.45}
+.dlg .t2{word-break:keep-all;font-size:14px;color:var(--sub);margin-top:6px;line-height:1.45}
 .dlg .foot{display:flex;gap:8px;margin-top:20px}
 .dlg .foot .btn{flex:1;background:var(--n100);box-shadow:none}
 .dlg .foot .btn.ink{background:var(--ink)}
@@ -234,15 +251,26 @@ h2{font-size:18px;font-weight:700;line-height:24px}
 /* 입력 : 시안의 .inp 는 칸만 그렸다. 실제 input 은 같은 모양으로 */
 input.inp,.lr input{font:inherit;outline:0;width:100%}
 input.inp{color:var(--ink)}
-input.inp::placeholder,.lr input::placeholder{color:#8a8a8a}
+input.inp::placeholder,.lr input::placeholder{color:var(--mute)}
 .lr input{flex:none;width:auto;max-width:190px;border:0;background:none;text-align:right;font-size:14px;color:var(--sub);min-width:0}
 .lr input:focus{color:var(--ink)}
+/* 글을 넣는 줄: 긴 주소가 잘리지 않게 이름은 제 폭, 입력칸이 나머지를 쓴다 */
+.lr.in .tx{flex:none}
+.lr.in .fi{flex:1;min-width:0;position:relative;display:flex;justify-content:flex-end}
+.lr.in input{width:100%;max-width:none;height:32px;text-overflow:ellipsis}
+.lr.in input[type=date]{width:auto;min-width:130px;-webkit-appearance:none;appearance:none;display:flex;justify-content:flex-end}
+.lr.in input[type=date]::-webkit-calendar-picker-indicator{display:none}
+.lr.in input[type=date]::-webkit-date-and-time-value{text-align:right}
+.lr.in input.none:not(:focus){color:transparent}
+.lr.in .put{position:absolute;right:0;top:6px;font-size:14px;line-height:20px;color:#737373;pointer-events:none}
+.lr.in input:focus+.put{display:none}
 label.lr{cursor:text}
 button.pill,button.act,button.btn{cursor:pointer}
 button.lr{width:100%;text-align:left}
 a{color:inherit}
-.search input{flex:1;min-width:0;border:0;background:none;outline:0;font:inherit;color:var(--ink)}
-.search input::placeholder{color:#8a8a8a}
+.search input{height:44px;flex:1;min-width:0;border:0;background:none;outline:0;font:inherit;color:var(--ink)}
+.search input::placeholder{color:var(--mute)}
+.search input::-webkit-search-cancel-button{appearance:none;width:44px;height:44px;margin:0 -14px 0 0;background:var(--mute);cursor:pointer;-webkit-mask:var(--x) center/20px no-repeat;mask:var(--x) center/20px no-repeat;--x:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E")}
 .hd.sub .hb{cursor:pointer;background:none;border:0}
 a.btn,button.btn{cursor:pointer}
 button.btn:disabled{cursor:default}
@@ -263,7 +291,48 @@ button.btn:disabled{cursor:default}
 .ed .sec{margin:14px 0 6px}
 .ed .empty.line{padding:16px;font-size:14px}
 .er .grip{touch-action:none;cursor:grab}
-.er .ud button{width:30px;height:24px;display:flex;align-items:center;justify-content:center;color:var(--sub);cursor:pointer}
+.er .ud{margin:0 -5px}
+.er .ud button{width:40px;height:28px;display:flex;align-items:center;justify-content:center;color:var(--sub);cursor:pointer}
 .er .ud button:disabled{opacity:.28;cursor:default}
 
 .hd.sub .hb{text-decoration:underline;text-underline-offset:2px}
+
+/* 누르는 면 44px: 보이는 크기는 그대로 두고 둘레만 넓힌다 */
+.act,.btn.sm,.home,.hd.sub .hb,.hd.sub .hr .btn,.sheet-h .btn,.pill,.today-h a,.today-h button,.hint a,.sec a,.sec button{position:relative}
+.act::before,.btn.sm::before,.home::before,.hd.sub .hb::before,.hd.sub .hr .btn::before,.sheet-h .btn::before,.pill::before,.tog::before,.today-h a::before,.today-h button::before,.hint a::before,.sec a::before,.sec button::before,.er .grip::before{content:"";position:absolute;inset:-4px 0}
+.act::before{inset:-9px -3px}
+.pill::before{inset:-3px -3px}
+.pill.sm::before{inset:-7px -3px}
+.tog::before{inset:-7px 0}
+.today-h a::before,.today-h button::before,.hint a::before,.sec a::before,.sec button::before{inset:-12px -8px}
+.er .grip::before{inset:-11px -8px -11px -12px}
+.chiprow{padding-top:3px;padding-bottom:3px;margin-top:-3px;margin-bottom:11px}
+/* 끄는 중인 줄 */
+.er.drag{position:relative;z-index:2;box-shadow:var(--sh-float);user-select:none}
+.er.drag .grip{cursor:grabbing}
+
+/* 키보드로 옮겨 다닐 때만 보이는 윤곽 */
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.tl :focus-visible,.offrow :focus-visible{outline-offset:-2px}
+.tl .act:focus-visible{outline-offset:1px}
+.tab .t:focus-visible{outline:2px solid #fff;outline-offset:-4px;border-radius:28px}
+.sheet:focus-visible,.dlg:focus-visible{outline:0}
+input.inp:focus{border-color:var(--ink)}
+.search:focus-within{box-shadow:0 0 0 1.5px var(--ink)}
+.search input:focus-visible,input.inp:focus-visible{outline:0}
+.lr input:focus-visible{outline:0;box-shadow:0 1.5px 0 var(--ink)}
+a.lr:active,button.lr:active,.card:active,.blk:active{background:#fbfbfb}
+@supports (-webkit-touch-callout:none){.lr input{font-size:16px}} /* 아이폰은 16px 보다 작은 칸을 누르면 화면이 커진다 */
+
+/* 방금 한 일 알림 (되돌리기) */
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(80px + var(--tab-b));width:min(358px,calc(100% - 32px));min-height:52px;padding:4px 6px 4px 18px;border-radius:16px;background:var(--ink);color:#fff;font-size:14px;font-weight:500;display:flex;align-items:center;gap:8px;box-shadow:var(--sh-float);z-index:12}
+.toast span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.toast button{height:44px;padding:0 12px;font-weight:700;flex:none;cursor:pointer}
+.toast button:focus-visible{outline-color:#fff;outline-offset:-4px;border-radius:12px}
+
+/* 390 보다 넓은 폰(430 등)에서는 화면을 꽉 채운다. 그보다 넓은 곳은 가운데 390 한 장 */
+@media (max-width:480px){
+  html{background:var(--bg)}
+  .app,.sheet,.app:not(.no-tab)::after{width:100%}
+  .tab:not(.static){width:calc(100% - 24px)}
+}

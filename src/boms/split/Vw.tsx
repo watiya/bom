@@ -6,7 +6,7 @@ import { fmt, signed, won, type Transfer } from './calc'
 import { isStale, madeAt, rowsOf, unpack, type LinkData } from './link'
 import { loadMe, saveMe } from './store'
 import { PaySheet } from './Sheets'
-import { LineList, LineRow, Sec, Who, monthLabel } from './parts'
+import { Dots, LineList, LineRow, Sec, Who, monthLabel, press } from './parts'
 import './split.css'
 
 type State = { t: 'load' } | { t: 'bad' } | { t: 'ok'; data: LinkData; now: number }
@@ -36,12 +36,19 @@ export default function Vw() {
   const [pick, setPick] = useState(false)
   const [pay, setPay] = useState<Transfer | null>(null)
   useEffect(() => {
-    let live = true
-    unpack(window.location.hash.replace(/^#/, '')).then((data) => {
-      if (live) setSt(data ? { t: 'ok', data, now: Date.now() } : { t: 'bad' })
-    })
+    let turn = 0
+    // 같은 창에서 다른 링크를 열면 주소 # 뒤만 바뀐다
+    const read = () => {
+      const mine = ++turn
+      void unpack(window.location.hash.replace(/^#/, '')).then((data) => {
+        if (mine === turn) setSt(data ? { t: 'ok', data, now: Date.now() } : { t: 'bad' })
+      })
+    }
+    read()
+    window.addEventListener('hashchange', read)
     return () => {
-      live = false
+      turn = -1
+      window.removeEventListener('hashchange', read)
     }
   }, [])
 
@@ -50,7 +57,7 @@ export default function Vw() {
   else if (st.t === 'bad') {
     body = (
       <div className="body" style={{ paddingTop: 60 }}>
-        <Empty title="열 수 없는 링크" sub="링크가 상했거나 너무 김. 보낸 사람에게 다시 받기" />
+        <Empty title="열 수 없는 링크" sub="링크가 상했거나 너무 김. 보낸 사람에게 다시 받기" action={<Btn sm kind="pri" to="/">메인으로</Btn>} />
       </div>
     )
   } else {
@@ -89,13 +96,12 @@ export default function Vw() {
               <div
                 key={i}
                 className="tr"
-                role="button"
                 style={{ cursor: 'pointer' }}
-                onClick={() => {
+                {...press(() => {
                   saveMe(n)
                   setMe(n)
                   setPick(false)
-                }}
+                })}
               >
                 <Who name={n} />
                 <div className="tx">
@@ -114,17 +120,44 @@ export default function Vw() {
       const meId = String(meIdx)
       const out = tr.filter((l) => l.from === meId)
       const inn = tr.filter((l) => l.to === meId)
-      const pp = d.pp.map(([paid, share, carry], i) => ({ i, paid, share, carry: carry ?? 0, diff: paid - share + (carry ?? 0) }))
+      const sumOf = (l: Transfer[]) => l.reduce((a, x) => a + x.amount, 0)
+      const pp = d.pp.map(([paid, share, carry], i) => {
+        const diff = paid - share + (carry ?? 0)
+        const id = String(i)
+        // 보낸 뒤 금액이 바뀐 달은 남은 차액 줄만 실린다. 사람별 차액과의 차이가 이미 오간 돈
+        const moved = sumOf(tr.filter((l) => l.to === id)) - sumOf(tr.filter((l) => l.from === id)) - diff
+        return { i, paid, share, carry: carry ?? 0, diff, moved }
+      })
+      const month = Number(d.m.slice(5, 7))
       body = (
         <div className="body">
           {head}
           <div className="mine">
-            {out.length > 0 ? (
+            {out.length > 1 ? (
               <>
-                <div className="k">내가 {nameOf(out[0].to)} 에게{out.length > 1 ? ` 외 ${out.length - 1}명` : ''}</div>
-                <div className="big">{won(out.reduce((a, l) => a + l.amount, 0))}</div>
+                <div className="k">보낼 돈</div>
+                <div className="big">{won(sumOf(out))}</div>
+                <div className="rows">
+                  {out.map((l, k) => (
+                    <div key={k} className="lr" style={{ borderTop: k === 0 ? '1px solid var(--line)' : undefined, minHeight: 52 }}>
+                      <Who name={nameOf(l.to)} />
+                      <div className="tx">
+                        <div className="t1" style={{ fontWeight: 500 }}>{nameOf(l.to)}에게</div>
+                        <div className="t2">{won(l.amount)}</div>
+                      </div>
+                      <button type="button" className={`act${k === 0 ? ' go-now' : ''}`} onClick={() => setPay(l)}>
+                        보내기
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </>
+            ) : out.length > 0 ? (
+              <>
+                <div className="k">내가 {nameOf(out[0].to)}에게</div>
+                <div className="big">{won(out[0].amount)}</div>
                 <div className="s">
-                  {me} 의 {Number(d.m.slice(5, 7))}월 몫 정산
+                  {me} · {month}월 정산
                 </div>
                 <Btn kind="pri" block onClick={() => setPay(out[0])}>
                   보내기
@@ -133,14 +166,14 @@ export default function Vw() {
             ) : inn.length > 0 ? (
               <>
                 <div className="k">받을 돈</div>
-                <div className="big">{won(inn.reduce((a, l) => a + l.amount, 0))}</div>
+                <div className="big">{won(sumOf(inn))}</div>
                 <div className="rows">
                   {inn.map((l, k) => (
                     <div key={k} className="lr" style={{ borderTop: k === 0 ? '1px solid var(--line)' : undefined, minHeight: 48 }}>
                       <Who name={nameOf(l.from)} />
                       <div className="tx">
                         <div className="t1" style={{ fontWeight: 500 }}>
-                          {nameOf(l.from)} 에게서
+                          {nameOf(l.from)}에게서
                         </div>
                       </div>
                       <b className="amt" style={{ fontSize: 16 }}>
@@ -154,16 +187,20 @@ export default function Vw() {
               <>
                 <div className="k">{me}</div>
                 <div className="big">정산 끝</div>
-                <div className="s">이번 달 주고받을 돈 없음</div>
+                <div className="s">{month}월에 주고받을 돈 없음</div>
               </>
             )}
           </div>
-          <Sec title="전체 송금 줄" />
-          <LineList>
-            {tr.map((l, i) => (
-              <LineRow key={i} line={l} nameOf={nameOf} meId={meId} plain />
-            ))}
-          </LineList>
+          {tr.length > 0 && (
+            <>
+              <Sec title="전체 송금 줄" />
+              <LineList>
+                {tr.map((l, i) => (
+                  <LineRow key={i} line={l} nameOf={nameOf} meId={meId} plain />
+                ))}
+              </LineList>
+            </>
+          )}
           <Sec title="사람별" />
           <div className="tl">
             {pp.map((r) => (
@@ -175,7 +212,7 @@ export default function Vw() {
                     {r.i === meIdx && <span className="tag pt">나</span>}
                   </div>
                   <div className="t2">
-                    낸 돈 {fmt(r.paid)} · 몫 {fmt(r.share)}
+                    <Dots items={[`낸 돈 ${fmt(r.paid)}`, `몫 ${fmt(r.share)}`, r.carry !== 0 && `이월 ${signed(r.carry)}`, r.moved !== 0 && `${r.moved > 0 ? '보낸 돈' : '받은 돈'} ${fmt(Math.abs(r.moved))}`]} />
                   </div>
                 </div>
                 <div className={`df${r.diff > 0 ? ' pos' : ''}`}>
@@ -217,7 +254,7 @@ export default function Vw() {
           <div style={{ marginTop: 14 }}>
             <Src>받은 정산은 이 기기의 기록과 섞이지 않음</Src>
           </div>
-          <button type="button" className="linkbtn" style={{ background: 'none', border: 0, width: '100%' }} onClick={() => setPick(true)}>
+          <button type="button" className="linkbtn" onClick={() => setPick(true)}>
             내 이름 다시 고르기
           </button>
         </div>

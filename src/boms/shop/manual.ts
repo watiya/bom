@@ -28,7 +28,7 @@ export type ManualResult = { ok: true; value: Omit<ManualProduct, 'id' | 'catego
 
 export const LIMITS = { price: 10_000_000, shipping: 100_000, amount: 1_000_000, pack: 1000 }
 const KEY = 'bom:shop-products:v1'
-const MAX = 100
+const MAX = 300
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>
 
@@ -55,7 +55,15 @@ export function mallFromLink(link: string): Mall {
   }
 }
 
-const num = (s: string) => (s.trim() === '' ? NaN : Number(s.replace(/,/g, '')))
+export const num = (s: string) => (s.trim() === '' ? NaN : Number(s.replace(/[,\s]|원$/g, '')))
+
+/** 쇼핑 앱의 공유 글 「상품명 https://...」 에서 주소만, 「www.」 처럼 앞이 빠진 주소는 https 를 붙인다 */
+export function cleanLink(s: string): string {
+  const t = s.trim()
+  const found = /https?:\/\/\S+/i.exec(t)
+  if (found) return found[0]
+  return /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(t) ? `https://${t}` : t
+}
 
 /** 입력값 검사. 링크는 비어 있거나 http(s) 주소만 */
 export function validateManual(f: ManualForm, unit: Unit): ManualResult {
@@ -64,7 +72,7 @@ export function validateManual(f: ManualForm, unit: Unit): ManualResult {
   if (!title) errors.title = '상품명 필요'
   else if (title.length > 100) errors.title = '상품명 100자 이내'
 
-  const link = f.link.trim()
+  const link = cleanLink(f.link)
   if (link) {
     let ok = false
     try {
@@ -73,7 +81,7 @@ export function validateManual(f: ManualForm, unit: Unit): ManualResult {
     } catch {
       ok = false
     }
-    if (!ok) errors.link = 'http 로 시작하는 주소만'
+    if (!ok) errors.link = '상품 주소(https://)만 가능'
   }
 
   const price = num(f.price)
@@ -82,12 +90,13 @@ export function validateManual(f: ManualForm, unit: Unit): ManualResult {
   if (!Number.isInteger(shipping) || shipping < 0 || shipping > LIMITS.shipping) errors.shipping = '0원 이상 10만원 이하의 정수'
   const amountPerPack = num(f.amountPerPack)
   if (!(amountPerPack > 0) || amountPerPack > LIMITS.amount) errors.amountPerPack = '0보다 크고 100만 이하'
+  else if ((unit === '매' || unit === '롤' || unit === '개') && !Number.isInteger(amountPerPack)) errors.amountPerPack = `${unit} 수는 정수`
   const packCount = num(f.packCount)
   if (!Number.isInteger(packCount) || packCount < 1 || packCount > LIMITS.pack) errors.packCount = '1 이상 1000 이하의 정수'
 
   if (Object.keys(errors).length > 0) return { ok: false, errors }
   if (!plausibleUnitPrice(price, { packCount, amountPerPack, unit })) {
-    return { ok: false, errors: { price: '용량에 비해 가격이 지나치게 낮거나 높음' } }
+    return { ok: false, errors: { price: '용량에 비해 가격이 지나치게 낮거나 높음. 가격과 양 확인' } }
   }
   return { ok: true, value: { title, link, price, shipping, packCount, amountPerPack } }
 }
@@ -95,7 +104,10 @@ export function validateManual(f: ManualForm, unit: Unit): ManualResult {
 /** 상품명에서 용량을 읽어 입력칸 값으로. 못 읽으면 null */
 export function guessAmount(title: string, unit: Unit): Pick<ManualForm, 'amountPerPack' | 'packCount'> | null {
   const a = parseAmount(title, unit)
-  return a ? { amountPerPack: String(a.amountPerPack), packCount: String(a.packCount) } : null
+  if (!a) return null
+  // 롤 · 개는 총 개수로 읽힌다. 「한 팩 1개, 묶음 40」 보다 「한 팩 40개, 묶음 1」 이 상품명과 맞다
+  if (a.amountPerPack === 1) return { amountPerPack: String(a.packCount), packCount: '1' }
+  return { amountPerPack: String(a.amountPerPack), packCount: String(a.packCount) }
 }
 
 export function toOffer(m: ManualProduct, unit: Unit): Offer {

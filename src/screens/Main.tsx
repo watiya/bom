@@ -1,23 +1,42 @@
 // MN 메인: 오늘 챙길 일 → 숨기기 제안 → 봄 블록 격자 → 꺼 둔 봄 줄. 시안 main/MN.html (BOM-IA 3-1)
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from '../router'
 import { Act, Block, Dot, Grid, Header, Screen, Sheet, Tab, TodayList, TodayRow } from '../ui'
 import { SERVICES, daysBetween, enable, disable, hidden, keepAsIs, suggestHide, tabIds, todayStr, visible, type ServiceId } from '../lib/services'
-import { getServices, setServices, useHome, useServices } from '../lib/store'
+import { getServices, resetCache, setServices, useHome, useServices } from '../lib/store'
+import { undoOf } from '../lib/backup'
 import { isEmptyHome } from '../lib/home'
 import { TODAY_LIMIT, collectToday, groupToday, whenLabel } from '../lib/today'
 import { BOMS, bomList } from '../boms/registry'
 import { fixture } from '../boms/fixture'
 import type { TodayItem } from '../boms/types'
 
-const Row = ({ i }: { i: TodayItem }) => <TodayRow bom={i.bom} title={i.title} when={whenLabel(i)} late={i.due < 0} onDone={i.onDone} to={i.to} />
+type DoneFn = (i: TodayItem) => void
+const Row = ({ i, done }: { i: TodayItem; done: DoneFn }) => <TodayRow bom={i.bom} title={i.title} when={whenLabel(i)} late={i.due < 0} onDone={i.onDone && (() => done(i))} to={i.to} />
+
+const TOAST_MS = 6000
+/** 「했음」 뒤 잠깐 뜨는 되돌리기. 누르는 순간 줄이 사라지고 아래 줄이 올라와서 잘못 누르기 쉽다 */
+function Undo({ title, onUndo, onEnd }: { title: string; onUndo: () => void; onEnd: () => void }) {
+  useEffect(() => {
+    const t = setTimeout(onEnd, TOAST_MS)
+    return () => clearTimeout(t)
+  }, [onEnd])
+  return (
+    <div className="toast" role="status">
+      <span>{title} 했음</span>
+      <button type="button" onClick={onUndo}>
+        되돌리기
+      </button>
+    </div>
+  )
+}
 
 function ModBlock({ id }: { id: ServiceId }) {
   const m = BOMS[id]
   return <m.Block first={!m.used()} />
 }
 
-function TodaySection({ rows, onAll }: { rows: TodayItem[]; onAll: () => void }) {
+function TodaySection({ rows, onAll, done }: { rows: TodayItem[]; onAll: () => void; done: DoneFn }) {
   return (
     <section className="today" aria-label="오늘 챙길 일">
       <div className="today-h">
@@ -28,7 +47,7 @@ function TodaySection({ rows, onAll }: { rows: TodayItem[]; onAll: () => void })
           </button>
         )}
       </div>
-      {rows.length === 0 ? <TodayList none="오늘 챙길 일 없음" /> : <TodayList>{rows.slice(0, TODAY_LIMIT).map((i) => <Row key={`${i.bom}:${i.key}`} i={i} />)}</TodayList>}
+      {rows.length === 0 ? <TodayList none="오늘 챙길 일 없음" /> : <TodayList>{rows.slice(0, TODAY_LIMIT).map((i) => <Row key={`${i.bom}:${i.key}`} i={i} done={done} />)}</TodayList>}
     </section>
   )
 }
@@ -92,6 +111,12 @@ export function Main() {
     setSheet(null)
   }
   const groups = groupToday(rows)
+  const [undo, setUndo] = useState<{ n: number; title: string; run: () => void } | null>(null)
+  const done: DoneFn = (i) => {
+    const run = undoOf(() => i.onDone?.(), localStorage)
+    if (run) setUndo((u) => ({ n: (u?.n ?? 0) + 1, title: i.title, run }))
+  }
+  const endUndo = useCallback(() => setUndo(null), [])
 
   return (
     <Screen>
@@ -113,7 +138,7 @@ export function Main() {
             </Act>
           </div>
         )}
-        {!first && <TodaySection rows={rows} onAll={() => setSheet('today')} />}
+        {!first && <TodaySection rows={rows} onAll={() => setSheet('today')} done={done} />}
         {first ? (
           <p className="hint first-hint">
             <span>필요한 봄만 남기고 순서도 바꿀 수 있음</span>
@@ -141,6 +166,7 @@ export function Main() {
       <Tab keys={tabIds(s)} active="main" />
       {sheet === 'today' && (
         <Sheet title={`오늘 챙길 일 ${rows.length}`} onClose={() => setSheet(null)}>
+          {rows.length === 0 && <TodayList none="오늘 챙길 일 없음" />}
           {(
             [
               ['늦음', groups.late],
@@ -154,7 +180,7 @@ export function Main() {
                   <div className="grp">
                     {label} <i>{list.length}</i>
                   </div>
-                  <div className="tl">{list.map((i) => <Row key={`${i.bom}:${i.key}`} i={i} />)}</div>
+                  <div className="tl">{list.map((i) => <Row key={`${i.bom}:${i.key}`} i={i} done={done} />)}</div>
                 </div>
               ),
           )}
@@ -177,10 +203,22 @@ export function Main() {
           }
         >
           <p className="note" style={{ marginTop: 4 }}>
-            메인 블록과 아래 탭에서 빠지고 꺼 둔 봄 줄로 이동. 다시 켜기는 편집이나 꺼 둔 봄 줄에서
+            메인과 아래 탭에서 빠지고 꺼 둔 봄 줄로 이동. 다시 켜기는 편집이나 꺼 둔 봄 줄에서
           </p>
           <div className="callout">그대로 두면 30일 동안 다시 묻지 않음</div>
         </Sheet>
+      )}
+      {undo && (
+        <Undo
+          key={undo.n}
+          title={undo.title}
+          onEnd={endUndo}
+          onUndo={() => {
+            undo.run()
+            resetCache()
+            setUndo(null)
+          }}
+        />
       )}
     </Screen>
   )

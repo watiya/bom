@@ -1,6 +1,6 @@
 // 아끼기 시트 넷: SH-SETUP 항목 구성 · SH-ENTRY 금액 넣기 · SH-PAST 지난 달 몰아 넣기 · SH-TIER 전기 누진 구간
 import { useState, type ReactNode } from 'react'
-import { Btn, Callout, Dialog, Empty, Field, Pills, Sheet, Src, Toggle } from '../../ui'
+import { Btn, Callout, Dialog, Empty, Field, Pills, Sheet, Src, Toggle, useChanged } from '../../ui'
 import { todayStr } from '../../lib/services'
 import { useHome } from '../../lib/store'
 import { TIER_CUTS, TIER_SPAN, nextEmpty, seasonOf, tierPos, type Season } from './calc'
@@ -31,6 +31,15 @@ import { Ext } from './parts'
 import { loadBills, loadSetup, removeBill, saveSetup, upsertBill, upsertMany } from './store'
 
 const digits = (s: string) => s.replace(/\D/g, '').slice(0, 9)
+/** 사용량: 소수점 하나, 아래 두 자리까지 (고지서가 250.5 처럼 적힌다) */
+const decimal = (s: string) => {
+  const [a, ...rest] = s.replace(/[^\d.]/g, '').split('.')
+  return a.slice(0, 7) + (rest.length ? `.${rest.join('').slice(0, 2)}` : '')
+}
+const groupDec = (s: string) => {
+  const [a, d] = s.split('.')
+  return `${a ? Number(a).toLocaleString('ko-KR') : d === undefined ? '' : '0'}${d === undefined ? '' : `.${d}`}`
+}
 const group = (s: string) => (s ? Number(s).toLocaleString('ko-KR') : '')
 
 const Chips = ({ children }: { children: ReactNode }) => <div className="opts">{children}</div>
@@ -80,6 +89,7 @@ function SetupSheet({ onClose }: { onClose: () => void }) {
       foot={
         <Btn
           kind="pri"
+          dis={active.length === 0}
           onClick={() => {
             saveSetup({ ...s, created: s.created || todayStr() }, dw)
             onClose()
@@ -238,9 +248,12 @@ export interface EntryOpts {
   edit?: boolean
 }
 
+const withKind = (kinds: Kind[], k?: Kind): Kind[] => (k ? KINDS.filter((x) => x === k || kinds.includes(x)) : kinds)
+
 function EntrySheet({ kind: kind0, month: month0, edit, now, onClose, onTier }: EntryOpts & { now: Month; onClose: () => void; onTier: (o: TierOpts) => void }) {
   const setup = loadSetup()
-  const kinds = activeKinds(setup)
+  // 꺼 둔 항목의 상세에서 열면 그 항목도 넣고 고칠 수 있어야 한다 (없으면 다른 항목이 열린다)
+  const kinds = withKind(activeKinds(setup), kind0)
   const startMonth = month0 ?? now
   const [kind, setKind] = useState<Kind>(kind0 && kinds.includes(kind0) ? kind0 : (nextEmpty(loadBills(), kinds, startMonth) ?? kinds[0]))
   const [month, setMonth] = useState<Month>(startMonth)
@@ -251,10 +264,13 @@ function EntrySheet({ kind: kind0, month: month0, edit, now, onClose, onTier }: 
   const [memo, setMemo] = useState(seed?.memo ?? '')
   const [ask, setAsk] = useState(false)
 
+  const dirty = amount !== (seed ? String(seed.amount) : '') || usage !== (seed?.usage !== undefined ? String(seed.usage) : '') || memo !== (seed?.memo ?? '')
   const exists = billOf(loadBills(), kind, month)
   const dup = !!exists && !edit
   const units = UNITS[kind]
-  const kwh = kind === 'elec' && usage ? Number(usage) : null
+  const use = usage && Number.isFinite(Number(usage)) ? Number(usage) : null
+  const kwh = kind === 'elec' ? use : null
+  const others = kinds.some((k) => k !== kind && !billOf(loadBills(), k, month))
   const tier = kwh !== null && tierShown(setup) ? tierPos(kwh, seasonOf(month)) : null
 
   const reset = (k: Kind, m: Month) => {
@@ -265,13 +281,22 @@ function EntrySheet({ kind: kind0, month: month0, edit, now, onClose, onTier }: 
     setMemo('')
     setUnit(UNITS[k][0] ?? '㎥')
   }
+  /** 항목 · 달을 잘못 골라 바꿀 때. 적은 금액은 두고, 단위가 다른 사용량만 비운다 */
+  const move = (k: Kind, m: Month) => {
+    if (!UNITS[k].includes(unit) || !UNITS[kind].length) setUsage('')
+    if (!UNITS[k].includes(unit)) setUnit(UNITS[k][0] ?? '㎥')
+    setKind(k)
+    setMonth(m)
+  }
+  // 바꾸기에서 비워 둔 사용량 · 메모는 있던 값을 지킨다
+  const keep = dup ? exists : undefined
   const make = (): Bill => ({
     id: `${kind}:${month}`,
     kind,
     month,
     amount: Number(amount),
-    ...(usage && units.length ? { usage: Number(usage), unit: units.length === 1 ? units[0] : unit } : {}),
-    ...(memo.trim() ? { memo: memo.trim() } : {}),
+    ...(use !== null && units.length ? { usage: use, unit: units.length === 1 ? units[0] : unit } : keep?.usage !== undefined ? { usage: keep.usage, unit: keep.unit } : {}),
+    ...(memo.trim() ? { memo: memo.trim() } : keep?.memo ? { memo: keep.memo } : {}),
     from: exists?.from ?? 'direct',
     at: exists?.at ?? todayStr(),
     ...(exists ? { edited: todayStr() } : {}),
@@ -300,7 +325,7 @@ function EntrySheet({ kind: kind0, month: month0, edit, now, onClose, onTier }: 
     </>
   ) : (
     <>
-      {!edit && <Btn onClick={next}>다음 항목</Btn>}
+      {!edit && others && <Btn onClick={next}>다음 항목</Btn>}
       <Btn
         kind="pri"
         dis={!amount}
@@ -316,12 +341,12 @@ function EntrySheet({ kind: kind0, month: month0, edit, now, onClose, onTier }: 
 
   return (
     <>
-      <Sheet title="금액 넣기" onClose={onClose} foot={foot}>
+      <Sheet title={edit ? '기록 고치기' : '금액 넣기'} dirty={dirty} onClose={onClose} foot={foot}>
       <div className="sv">
         <Field label="항목">
           <Chips>
-            {kinds.map((k) => (
-              <Pill key={k} on={k === kind} onClick={() => !edit && reset(k, month)}>
+            {(edit ? [kind] : kinds).map((k) => (
+              <Pill key={k} on={k === kind} onClick={() => !edit && move(k, month)}>
                 {KIND_LABEL[k]}
               </Pill>
             ))}
@@ -329,19 +354,23 @@ function EntrySheet({ kind: kind0, month: month0, edit, now, onClose, onTier }: 
         </Field>
         <Field label="쓴 달">
           <div className="inp val" style={{ justifyContent: 'space-between' }}>
-            <button type="button" className="sv-step" aria-label="이전 달" disabled={edit} onClick={() => reset(kind, addMonths(month, -1))}>
-              ‹
-            </button>
+            {!edit && (
+              <button type="button" className="sv-step" aria-label="이전 달" onClick={() => move(kind, addMonths(month, -1))}>
+                ‹
+              </button>
+            )}
             {monthLabel(month)}
-            <button type="button" className="sv-step" aria-label="다음 달" disabled={edit || month >= now} onClick={() => reset(kind, addMonths(month, 1))}>
-              ›
-            </button>
+            {!edit && (
+              <button type="button" className="sv-step" aria-label="다음 달" disabled={month >= now} onClick={() => move(kind, addMonths(month, 1))}>
+                ›
+              </button>
+            )}
           </div>
           <p className="note tight">고지서 온 달 아님, 쓴 달</p>
         </Field>
         {dup && exists && (
           <Callout style={{ marginTop: 12 }}>
-            이미 {won(exists.amount)} 있음, 바꾸기
+            이미 {won(exists.amount)} 있음, 새 금액으로 바꾸기
           </Callout>
         )}
         <Field label="금액">
@@ -353,7 +382,7 @@ function EntrySheet({ kind: kind0, month: month0, edit, now, onClose, onTier }: 
         {units.length > 0 && (
           <Field label="사용량 (선택)">
             <div className="num">
-              <input className="inp val" inputMode="numeric" aria-label="사용량" placeholder="사용량" value={group(usage)} onChange={(e) => setUsage(digits(e.target.value))} />
+              <input className="inp val" inputMode="decimal" aria-label="사용량" placeholder="사용량" value={groupDec(usage)} onChange={(e) => setUsage(decimal(e.target.value))} />
               {units.length === 1 ? (
                 <span className="u">{units[0]}</span>
               ) : (
@@ -379,14 +408,18 @@ function EntrySheet({ kind: kind0, month: month0, edit, now, onClose, onTier }: 
           <input className="inp val" aria-label="메모" maxLength={40} value={memo} onChange={(e) => setMemo(e.target.value)} />
         </Field>
         {!edit && !dup && (
-          <Btn dis block>
-            고지서 사진으로 넣기 · 나중
-          </Btn>
+          <div className="pad">
+            <Btn dis block>
+              고지서 사진으로 넣기 · 나중
+            </Btn>
+          </div>
         )}
         {edit && exists && (
-          <Btn kind="danger" sm onClick={() => setAsk(true)}>
-            이 달 기록 지우기
-          </Btn>
+          <div className="pad">
+            <Btn kind="danger" block onClick={() => setAsk(true)}>
+              이 달 기록 지우기
+            </Btn>
+          </div>
         )}
       </div>
       </Sheet>
@@ -410,12 +443,17 @@ function EntrySheet({ kind: kind0, month: month0, edit, now, onClose, onTier }: 
 
 // ---- SH-PAST ----
 function PastSheet({ kind: kind0, now, onClose }: { kind?: Kind; now: Month; onClose: () => void }) {
-  const kinds = activeKinds(loadSetup())
-  const months = monthsEndingAt(addMonths(now, -1)).reverse()
+  const kinds = withKind(activeKinds(loadSetup()), kind0)
+  // 비교가 바로 시작되는 작년 같은 달을 맨 위에 둔다 (아래에 두면 스크롤에 가린다)
+  const yoy = addMonths(now, -12)
+  const months = [yoy, ...monthsEndingAt(addMonths(now, -1), 11).reverse()]
   const [kind, setKind] = useState<Kind>(kind0 && kinds.includes(kind0) ? kind0 : kinds[0])
   const [vals, setVals] = useState<Record<string, string>>({})
+  const dirty = useChanged(vals)
   const bills = loadBills()
   const shown = (m: Month) => vals[`${kind}:${m}`] ?? String(billOf(bills, kind, m)?.amount ?? '')
+  /** 있던 금액을 비운 줄 */
+  const drop = bills.filter((b) => vals[b.id] === '').map((b) => b.id)
   const save = () => {
     const list: Bill[] = []
     for (const m of months) {
@@ -425,12 +463,13 @@ function PastSheet({ kind: kind0, now, onClose }: { kind?: Kind; now: Month; onC
       if (old?.amount === Number(v)) continue
       list.push({ ...(old ?? { id: `${kind}:${m}`, kind, month: m, from: 'bulk' as const, at: todayStr() }), amount: Number(v), ...(old ? { edited: todayStr() } : {}) })
     }
-    if (list.length) upsertMany(list)
+    if (list.length || drop.length) upsertMany(list, drop)
     onClose()
   }
   return (
     <Sheet
       title="지난 달 몰아 넣기"
+      dirty={dirty}
       onClose={onClose}
       foot={
         <Btn kind="pri" onClick={save}>
@@ -450,11 +489,11 @@ function PastSheet({ kind: kind0, now, onClose }: { kind?: Kind; now: Month; onC
         작년 같은 달 하나만 넣어도 비교 시작, 빈 칸 가능
       </p>
       <div className="tl sv-past">
-        {months.map((m, i) => (
+        {months.map((m) => (
           <div key={m} className="prow">
             <span>
               {monthLabel(m)}
-              {i === months.length - 1 && (
+              {m === yoy && (
                 <>
                   {' '}
                   <span className="tag pt">작년 같은 달</span>
@@ -472,6 +511,7 @@ function PastSheet({ kind: kind0, now, onClose }: { kind?: Kind; now: Month; onC
           </div>
         ))}
       </div>
+      {drop.length > 0 && <Callout style={{ marginTop: 10 }}>비운 기록 {drop.length}개는 저장하면 지워짐</Callout>}
     </div>
     </Sheet>
   )

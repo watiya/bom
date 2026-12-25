@@ -1,5 +1,6 @@
 // 나누기 화면이 같이 쓰는 조각: 머리줄 오른쪽(달 · 적기) · 구분 칩 · 송금 줄 · 사람별 · 합계 · 한 달 모아 보기
-import { useEffect, type ReactNode } from 'react'
+import { enc } from '../../lib/text'
+import { Fragment, useEffect, type KeyboardEvent, type ReactNode } from 'react'
 import { navigate } from '../../router'
 import { Icon, Pills } from '../../ui'
 import { todayStr } from '../../lib/services'
@@ -8,8 +9,21 @@ import { addMonth, fmt, monthOf, signed, won, type House, type Line, type Person
 import { getViewMonth, loadFixed, loadHouse, loadMonths, loadSpends, monthView, setViewMonth, type MonthView } from './store'
 import './split.css'
 
-export const monthLabel = (m: string) => `${Number(m.slice(5, 7))}월`
-export const dateLabel = (d: string) => `${Number(d.slice(5, 7))}월 ${Number(d.slice(8, 10))}일`
+/** 올해가 아니면 연도를 붙인다 */
+export const monthLabel = (m: string) => `${m.slice(0, 4) === todayStr().slice(0, 4) ? '' : `${m.slice(2, 4)}년 `}${Number(m.slice(5, 7))}월`
+export const dateLabel = (d: string) => `${monthLabel(d)} ${Number(d.slice(8, 10))}일`
+
+/** 줄 전체를 누르게 할 때: 손가락 · 키보드(Enter · 스페이스) 모두 */
+export const press = (fn: () => void, role: 'button' | 'link' = 'button') => ({
+  role,
+  tabIndex: 0,
+  onClick: fn,
+  onKeyDown: (e: KeyboardEvent) => {
+    if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return
+    e.preventDefault()
+    fn()
+  },
+})
 
 /** 저장값 한 번 읽기. 저장이 바뀌면 다시 읽는다 */
 export function useSplit() {
@@ -33,6 +47,16 @@ export const Sec = ({ title, sm }: { title: string; sm?: string }) => (
     {sm && <span className="sm">{sm}</span>}
   </div>
 )
+
+/** 「낸 돈 40,000 · 몫 20,000」. 좁은 화면에서 이름과 숫자가 갈라지지 않게 덩어리째 줄을 바꾼다 */
+export function Dots({ items }: { items: (string | false)[] }) {
+  const on = items.filter((x): x is string => !!x)
+  return on.map((x, i) => (
+    <Fragment key={x}>
+      <span className="nb">{i < on.length - 1 ? `${x} ·` : x}</span>{' '}
+    </Fragment>
+  ))
+}
 
 export function MonthBar({ month, onAdd }: { month: string; onAdd?: () => void }) {
   return (
@@ -59,24 +83,27 @@ const SEG = ['정산', '쓴 돈', '고정비']
 const SEG_PATH: Record<string, string> = { 정산: '/split', '쓴 돈': '/split/ex', 고정비: '/split/fix' }
 export const Seg = ({ on }: { on: string }) => <Pills items={SEG} on={on} onPick={(t) => navigate(SEG_PATH[t])} />
 
-/** 송금 줄 한 줄. sent 면 「✓ 보냄」, 아니면 「보냄」 윤곽 알약(닫힌 달은 알약 없음) */
-export function LineRow({ line, nameOf, meId, tag, plain, onOpen }: { line: Transfer & { sent?: boolean }; nameOf: (id: string) => string; meId?: string; tag?: string; plain?: boolean; onOpen?: () => void }) {
+/** 송금 줄 한 줄. 보냈으면 「✓ 보냄」, 아니면 「보냄 표시」, 내가 받을 줄은 「받음」으로(next 면 채운 알약: 지금 할 일). plain 은 읽기만 */
+export function LineRow({ line, nameOf, meId, plain, next, onOpen }: { line: Transfer & { sent?: boolean }; nameOf: (id: string) => string; meId?: string; plain?: boolean; next?: boolean; onOpen?: () => void }) {
+  const mine = line.to === meId
   return (
-    <div className="tr ln" role={onOpen ? 'button' : undefined} onClick={onOpen} style={onOpen ? { cursor: 'pointer' } : undefined}>
+    <div className="tr ln" {...(onOpen ? press(onOpen) : {})} style={onOpen ? { cursor: 'pointer' } : undefined}>
       <Who name={nameOf(line.from)} me={line.from === meId} />
       <span className="ar">→</span>
       <Who name={nameOf(line.to)} me={line.to === meId} />
       <div className="tx">
         <div className="t1 amt">{fmt(line.amount)}원</div>
-        {tag && <div className="t2">{tag}</div>}
+        <div className="t2">
+          {nameOf(line.from)} → {nameOf(line.to)}
+        </div>
       </div>
-      {plain ? null : line.sent ? (
+      {line.sent ? (
         <span className="done">
           <Icon name="check" />
-          보냄
+          {mine ? '받음' : '보냄'}
         </span>
-      ) : (
-        <span className="act">보냄</span>
+      ) : plain ? null : (
+        <span className={`act${next ? ' go-now' : ''}`}>{mine ? '받음 표시' : '보냄 표시'}</span>
       )}
     </div>
   )
@@ -88,7 +115,7 @@ export function PeopleList({ rows, nameOf, meId, to, plainDiff }: { rows: Person
   return (
     <div className="tl">
       {rows.map((r) => (
-        <div key={r.id} className="tr" role={to ? 'link' : undefined} style={to ? { cursor: 'pointer' } : undefined} onClick={to ? () => navigate(to(r.id)) : undefined}>
+        <div key={r.id} className="tr" {...(to ? press(() => navigate(to(r.id)), 'link') : {})} style={to ? { cursor: 'pointer' } : undefined}>
           <Who name={nameOf(r.id)} me={r.id === meId} />
           <div className="tx">
             <div className="t1">
@@ -96,8 +123,7 @@ export function PeopleList({ rows, nameOf, meId, to, plainDiff }: { rows: Person
               {r.id === meId && <span className="tag pt">나</span>}
             </div>
             <div className="t2">
-              낸 돈 {fmt(r.paid)} · 몫 {fmt(r.share)}
-              {r.carry !== 0 && !plainDiff ? ` · 이월 ${signed(r.carry)}` : ''}
+              <Dots items={[`낸 돈 ${fmt(r.paid)}`, `몫 ${fmt(r.share)}`, r.carry !== 0 && !plainDiff && `이월 ${signed(r.carry)}`]} />
             </div>
           </div>
           <div className={`df${r.diff > 0 ? ' pos' : ''}`}>
@@ -116,27 +142,12 @@ export function TotalsCard({ t }: { t: Totals }) {
     <div className="tl">
       <div className="lr">
         <div className="tx">
-          <div className="t1" style={{ fontWeight: 500 }}>
-            고정비
-          </div>
-        </div>
-        <span className="v">{won(t.fixed)}</span>
-      </div>
-      <div className="lr">
-        <div className="tx">
-          <div className="t1" style={{ fontWeight: 500 }}>
-            쓴 돈
-          </div>
-        </div>
-        <span className="v">{won(t.spent)}</span>
-      </div>
-      <div className="lr">
-        <div className="tx">
           <div className="t1">전체</div>
+          <div className="t2">
+            <Dots items={[`고정비 ${won(t.fixed)}`, `쓴 돈 ${won(t.spent)}`]} />
+          </div>
         </div>
-        <span className="v" style={{ color: 'var(--ink)', fontWeight: 700, fontSize: 16 }}>
-          {won(t.all)}
-        </span>
+        <b className="amt">{won(t.all)}</b>
       </div>
     </div>
   )
@@ -183,7 +194,10 @@ export function PplRow({ house }: { house: House }) {
 /** 처음(같이 사는 사람이 없음)이면 사람 정하기로 보낸다 */
 export function useNeedHouse(house: House | null): boolean {
   useEffect(() => {
-    if (!house) navigate('/split/ppl', true)
+    if (house) return
+    // 장보기에서 넘어온 이름(?add=)은 사람을 정한 뒤에도 이어지게 들고 간다
+    const add = new URLSearchParams(window.location.search).get('add')
+    navigate(`/split/ppl${add ? `?add=${enc(add)}` : ''}`, true)
   }, [house])
   return !house
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addCycle, addDays, addMonths, bucketOf, buildRows, counts, effectiveDue, fmtDate, groupRows, intoSeason, isListed, leaseRows, leftLabel, nearestBase, nextDue, todayRows, type Item } from './model'
+import { addCycle, addDays, addMonths, bucketOf, buildRows, counts, effectiveDue, fmtDate, groupRows, hiddenWhy, intoSeason, isListed, leaseRows, leftLabel, monthsLabel, nearestBase, nextDue, sortByDue, todayRows, withRebuy, type Item } from './model'
 
 const it_ = (o: Partial<Item> = {}): Item => ({ version: 1, id: 'a', name: '정수기 필터', cycle: { n: 6, unit: 'month' }, last: '2026-06-10', lead: 7, hasPhoto: false, on: true, ...o })
 
@@ -156,5 +156,72 @@ describe('줄 만들기', () => {
       ['계약 만기 6개월 전', '우리 집', 'week'],
       ['계약 만기 2개월 전', '우리 집', 'later'],
     ])
+  })
+})
+
+describe('쓰는 철에 밀린 일', () => {
+  const ac = it_({ months: [6, 7, 8, 9], cycle: { n: 2, unit: 'week' }, last: '2026-08-01' })
+  it('철이 지났으면 다음 철 첫날, 철이 오면 그 첫날부터 셈', () => {
+    expect(nextDue(ac, '2026-09-20')).toBe('2026-08-15')
+    expect(nextDue(ac, '2026-12-25')).toBe('2027-06-01')
+    expect(nextDue(ac, '2027-06-03')).toBe('2027-06-01')
+  })
+  it('해를 넘기는 철 · 열두 달 모두', () => {
+    const w = it_({ months: [11, 12, 1, 2], cycle: { n: 2, unit: 'week' }, last: '2026-01-10' })
+    expect(nextDue(w, '2027-01-20')).toBe('2026-11-01')
+    const all = it_({ months: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], last: '2025-01-10' })
+    expect(nextDue(all, '2026-12-25')).toBe('2025-07-10')
+  })
+  it('마지막 날을 모르는 물건도 철이 아니면 다음 철로', () => {
+    expect(nextDue({ ...ac, last: '' }, '2026-12-25')).toBe('2027-06-01')
+  })
+})
+
+describe('기준 달과 짧은 주기', () => {
+  it('다음 때가 마지막으로 한 날보다 앞이 되지 않음', () => {
+    const b = it_({ cycle: { n: 3, unit: 'month' }, baseMonth: 10, last: '2026-10-15' })
+    expect(nextDue(b, '2026-12-25')).toBe('2027-10-01')
+    expect(nextDue({ ...b, last: '2026-10-01' }, '2026-12-25')).toBe('2027-10-01')
+  })
+})
+
+describe('물건 목록 도우미', () => {
+  it('안 보이는 까닭', () => {
+    const t = '2026-12-25'
+    expect(hiddenWhy(it_(), t)).toBeNull()
+    expect(hiddenWhy(it_({ on: false }), t)).toBeNull()
+    expect(hiddenWhy(it_({ snoozeUntil: '2027-01-01' }), t)).toBe('snooze')
+    expect(hiddenWhy(it_({ months: [6, 7] }), t)).toBe('season')
+    expect(hiddenWhy(it_({ cycle: null, last: '2026-12-01' }), t)).toBe('done')
+    expect(hiddenWhy(it_({ cycle: null, preset: 'water' }), t)).toBe('empty')
+  })
+  it('달 이름', () => {
+    expect(monthsLabel([6, 7, 8, 9])).toBe('6~9월')
+    expect(monthsLabel([12, 1, 2, 11])).toBe('11~2월')
+    expect(monthsLabel([9, 3])).toBe('3, 9월')
+    expect(monthsLabel([5])).toBe('5월')
+    expect(monthsLabel([1, 2, 6])).toBe('1, 2, 6월')
+  })
+  it('다음 때 순, 없으면 뒤, 저장된 순서는 그대로', () => {
+    const l = [it_({ id: 'n', cycle: null }), it_({ id: 'b', last: '2026-08-01' }), it_({ id: 'a', last: '2026-07-01' })]
+    expect(sortByDue(l, '2026-12-25').map((i) => i.id)).toEqual(['a', 'b', 'n'])
+    expect(l.map((i) => i.id)).toEqual(['n', 'b', 'a'])
+  })
+  it('두 해 넘게 남으면 년으로', () => {
+    expect(leftLabel(729)).toBe('24개월 남음')
+    expect(leftLabel(730)).toBe('2년 남음')
+  })
+})
+
+describe('withRebuy (장보기 소모품 줄)', () => {
+  it('날짜순으로 끼어들고 지난 것은 늦음으로 간다', () => {
+    const rows = withRebuy([], [{ id: 'b', name: '세제', due: 3 }, { id: 'a', name: '휴지', due: -2 }], '2026-12-10')
+    expect(rows.map((r) => [r.title, r.kind, r.bucket, r.date])).toEqual([
+      ['휴지 다시 살 때', 'shop', 'late', '2026-12-08'],
+      ['세제 다시 살 때', 'shop', 'week', '2026-12-13'],
+    ])
+  })
+  it('관리 블록 건수에는 세지 않는다', () => {
+    expect(counts(withRebuy([], [{ id: 'a', name: '휴지', due: 0 }], '2026-12-10'))).toEqual({ late: 0, upcoming: 0 })
   })
 })

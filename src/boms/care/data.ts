@@ -6,12 +6,15 @@ export const ITEMS_KEY = 'bom:care-items:v1'
 export const LOG_KEY = 'bom:care-log:v1'
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '')
-const isDate = (v: unknown): v is DateStr => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)
+/** 달력에 있는 날만(2026-02-30 같은 값은 버림) */
+export const isDate = (v: unknown): v is DateStr => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && addDays(v, 0) === v
+export const CYCLE_MAX = 999
+export const NAME_MAX = 40
 const UNITS: Unit[] = ['week', 'month', 'year']
 
 export function normalizeCycle(raw: unknown): Cycle | null {
   const r = (raw ?? {}) as { n?: unknown; unit?: unknown }
-  if (typeof r.n !== 'number' || !Number.isFinite(r.n) || r.n < 1 || r.n > 999 || !UNITS.includes(r.unit as Unit)) return null
+  if (typeof r.n !== 'number' || !Number.isFinite(r.n) || r.n < 1 || r.n > CYCLE_MAX || !UNITS.includes(r.unit as Unit)) return null
   return { n: Math.floor(r.n), unit: r.unit as Unit }
 }
 
@@ -148,7 +151,7 @@ export function markDone(items: Item[], log: LogEntry[], id: string, d: DoneInpu
   const title = it.rental ? '관리 기사 방문' : p ? p.doneTitle : it.name
   const entry: LogEntry = { id: logId, date: d.date, itemId: id, title, method: d.method, cost: Math.max(0, Math.round(d.cost || 0)), vendor: d.method === 'pro' ? d.vendor.trim() : '', memo: d.memo.trim() }
   const next: Item = { ...it, last: d.date, snoozeUntil: undefined, undo: { date: today, was, logId, last: it.last, due: it.due, snoozeUntil: it.snoozeUntil } }
-  if (!it.cycle) next.due = undefined
+  next.due = undefined
   return { items: items.map((x) => (x.id === id ? next : x)), log: [entry, ...log] }
 }
 
@@ -170,6 +173,12 @@ export const patchItem = (items: Item[], id: string, patch: Partial<Item>): Item
 
 /** 물건을 지워도 그 물건의 지난 기록은 남긴다(비용 합계가 줄지 않게) */
 export const removeItem = (items: Item[], id: string): Item[] => items.filter((x) => x.id !== id)
+
+/** 기록 한 줄 지우기. 오늘 한 처리의 기록이면 되돌리기와 같다(다음 때도 돌아옴), 지난 기록이면 기록만 지운다 */
+export function removeLog(items: Item[], log: LogEntry[], logId: string, today: DateStr): { items: Item[]; log: LogEntry[] } {
+  const it = items.find((x) => x.undo?.logId === logId && x.undo.date === today)
+  return it ? undoDone(items, log, it.id, today) : { items, log: log.filter((l) => l.id !== logId) }
+}
 
 /** 아직 안 넣은 기본 목록 */
 export const hasPresetLeft = (items: Item[]): Preset[] => PRESETS.filter((p) => !items.some((i) => i.preset === p.id))

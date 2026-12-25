@@ -2,7 +2,7 @@
 import { useMemo } from 'react'
 import { notifyChange, useStoreVersion } from '../../lib/store'
 import { todayStr } from '../../lib/services'
-import { addCustom, addPicks, loadItems, loadLog, markDone, patchItem, removeItem, saveItems, saveLog, snooze, undoDone, type CustomInput, type DoneInput, type PickInput } from './data'
+import { addCustom, addPicks, loadItems, loadLog, markDone, patchItem, removeItem, removeLog, saveItems, saveLog, snooze, undoDone, type CustomInput, type DoneInput, type PickInput } from './data'
 import { delPhoto } from './photo'
 import type { Item, LogEntry } from './model'
 
@@ -46,6 +46,10 @@ export const careActions = {
   },
   patch(id: string, patch: Partial<Item>) {
     commit(patchItem(loadItems(), id, patch))
+  },
+  removeLog(logId: string) {
+    const r = removeLog(loadItems(), loadLog(), logId, todayStr())
+    commit(r.items, r.log)
   },
   remove(id: string) {
     commit(removeItem(loadItems(), id))

@@ -1,20 +1,19 @@
 // MV-PR: 가격 확인. 건물과 가격을 넣으면 같은 건물 실거래 안에서 내 가격 위치를 보여 줌
+import { cut } from '../../lib/text'
 import { useState } from 'react'
 import { BomFrame } from '../shared'
 import { navigate } from '../../router'
 import { Act, Btn, Callout, Empty, Field, Hero, Opts, Search, Src } from '../../ui'
 import { todayStr } from '../../lib/services'
 import { MoveTabs } from './MoveTabs'
-import { lookupPrice } from './adapter'
-import { addCandidate, CAND_MAX, type Candidate } from './candidates'
+import { lookupPrice, PRICE_READY } from './adapter'
+import { addCandidate, CAND_MAX, priceText, type Candidate } from './candidates'
 import { barPos, compareBuilding, mineOf, priceOf, signed, type Mine } from './price'
-import { DEAL_LABEL, DEAL_ORDER, TYPE_LABEL, TYPE_ORDER, won, type Deal, type TypeKey } from './rent'
-import { loadCandidates, loadDraft, newId, saveCandidates, saveDraft, type PriceDraft } from './store'
+import { cleanAmount, cleanArea, cleanRent, DEAL_LABEL, DEAL_ORDER, DEP_DIGITS, money, toNum, TYPE_LABEL, TYPE_ORDER, won, type Deal, type TypeKey } from './rent'
+import { EMPTY_DRAFT, loadCandidates, loadDraft, newId, saveCandidates, saveDraft, type PriceDraft } from './store'
 
-const toNum = (v: string) => {
-  const n = Number(v.replace(/,/g, ''))
-  return Number.isFinite(n) && n >= 0 ? n : 0
-}
+/** 건물 이름 칸 한도 */
+const PLACE_MAX = 40
 
 const ym = (v: string) => `${v.slice(0, 4)}.${v.slice(4, 6)}`
 
@@ -27,10 +26,12 @@ export default function PricePage() {
     setD(next)
     saveDraft(next)
     setShown(false)
+    setErr('')
   }
   const wolse = d.deal === 'wolse'
   const mine: Mine = { deal: d.deal, dep: toNum(d.dep), rent: wolse ? toNum(d.rent) : 0, area: toNum(d.area) }
-  const ready = d.place.trim() !== '' && mineOf(mine) > 0
+  // 무엇이 비어 못 누르는지 단추 아래에 적는다
+  const lack = !d.place.trim() ? '건물 이름' : mineOf(mine) <= 0 ? (wolse ? '월세' : '보증금') : ''
   const data = shown ? lookupPrice({ place: d.place.trim(), deal: d.deal, type: d.type, area: mine.area }) : null
   const cmp = compareBuilding(data?.building ?? [], mine)
 
@@ -53,6 +54,8 @@ export default function PricePage() {
     const next = addCandidate(loadCandidates(), c)
     if (!next) return setErr(`후보는 ${CAND_MAX}곳까지`)
     saveCandidates(next)
+    // 다음 집을 적을 때 앞집 값이 남지 않게, 고른 유형만 둔다
+    saveDraft({ ...EMPTY_DRAFT, deal: d.deal, type: d.type })
     navigate('/move/candidates')
   }
 
@@ -60,56 +63,69 @@ export default function PricePage() {
     <BomFrame bom="move" title="이사">
       <MoveTabs on="가격 확인" />
       {!shown ? (
-        <>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (!lack) setShown(true)
+          }}
+        >
           <h1>
-            <span>집 보러 가기 전,</span>같은 건물 실거래 확인
+            <span>{PRICE_READY ? '집 보러 가기 전,' : '본 집마다'}</span>
+            {PRICE_READY ? '같은 건물 실거래 확인' : '가격 적고 비교'}
           </h1>
-          <Search placeholder="건물 검색 (예: 건물 이름 · 번지)" value={d.place} onChange={(v) => set({ place: v })} />
+          {!PRICE_READY && <p className="note lead">실거래 자료 연결 전. 지금은 담은 후보끼리 비교</p>}
+          {PRICE_READY ? (
+            <Search placeholder="건물 이름 · 번지" value={d.place} onChange={(v) => set({ place: cut(v, PLACE_MAX) })} />
+          ) : (
+            <Field label="건물">
+              <input className="inp val" aria-label="건물 이름이나 번지" placeholder="건물 이름 · 번지" maxLength={PLACE_MAX} value={d.place} onChange={(e) => set({ place: e.target.value })} />
+            </Field>
+          )}
           <Field label="거래 유형">
             <Opts items={DEAL_ORDER.map((id) => ({ id, label: DEAL_LABEL[id] }))} on={d.deal} onPick={(id) => id && set({ deal: id as Deal })} />
           </Field>
           <Field label="건물 유형">
             <Opts items={TYPE_ORDER.map((id) => ({ id, label: TYPE_LABEL[id] }))} on={d.type} onPick={(id) => id && set({ type: id as TypeKey })} />
           </Field>
-          <Field label="보증금">
+          <Field label={toNum(d.dep) ? `보증금 (${money(toNum(d.dep))})` : '보증금'}>
             <div className="num">
-              <input className="inp val" inputMode="numeric" aria-label="보증금 만원" value={d.dep} onChange={(e) => set({ dep: e.target.value })} />
+              <input className="inp val" inputMode="numeric" aria-label="보증금 만원" value={d.dep} onChange={(e) => set({ dep: cleanAmount(e.target.value, DEP_DIGITS) })} />
               <span className="u">만원</span>
             </div>
           </Field>
           {wolse && (
-            <Field label="월세">
+            <Field label={toNum(d.rent) ? `월세 (${money(toNum(d.rent))})` : '월세'}>
               <div className="num">
-                <input className="inp val" inputMode="numeric" aria-label="월세 만원" value={d.rent} onChange={(e) => set({ rent: e.target.value })} />
+                <input className="inp val" inputMode="decimal" aria-label="월세 만원" value={d.rent} onChange={(e) => set({ rent: cleanRent(e.target.value) })} />
                 <span className="u">만원</span>
               </div>
             </Field>
           )}
-          <Field label="전용 면적">
+          <Field label="전용 면적 (선택)">
             <div className="num">
-              <input className="inp val" inputMode="decimal" aria-label="전용 면적 제곱미터" value={d.area} onChange={(e) => set({ area: e.target.value })} />
+              <input className="inp val" inputMode="decimal" aria-label="전용 면적 제곱미터" value={d.area} onChange={(e) => set({ area: cleanArea(e.target.value) })} />
               <span className="u">㎡</span>
             </div>
           </Field>
           <div style={{ marginTop: 16 }}>
-            <Btn kind="pri" block dis={!ready} onClick={() => setShown(true)}>가격 확인</Btn>
+            <Btn kind="pri" block type="submit" dis={!!lack}>가격 확인</Btn>
           </div>
-        </>
+          {lack && <Src>{lack}{lack === '월세' ? '를' : '을'} 적으면 다음으로</Src>}
+        </form>
       ) : (
         <>
           <Hero
             kicker={`${d.place.trim()} · ${DEAL_LABEL[d.deal]}`}
-            title="같은 건물 실거래와 비교"
-            sub={`내 가격 ${wolse ? `${won(mine.dep)} / 월 ${Math.round(mine.rent)}만` : won(mine.dep)}`}
+            title={data ? '같은 건물 실거래와 비교' : priceText(mine, money)}
+            sub={data ? `내 가격 ${priceText(mine, money)}` : [TYPE_LABEL[d.type], mine.area ? `${mine.area}㎡` : ''].filter(Boolean).join(' · ')}
             action={<Btn onClick={add}>후보에 담기</Btn>}
           />
-          {err && <p className="err">{err}</p>}
+          {err && <p className="err" role="alert">{err}</p>}
           {data == null ? (
             <>
               <div style={{ marginTop: 14 }}>
-                <Empty line title="실거래 자료 준비 중" sub="자료가 연결되면 같은 건물 거래와 내 가격 위치를 보여 줌" />
+                <Empty line title="실거래 비교는 아직 없음" sub="후보에 담아 두면 다른 집과 나란히 비교 가능" />
               </div>
-              <Src>국토교통부 실거래 자료 · 연결 전</Src>
             </>
           ) : !cmp.enough || cmp.lo == null || cmp.hi == null || cmp.med == null ? (
             <>

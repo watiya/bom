@@ -75,6 +75,7 @@ export function formatWon(n: number): string {
 }
 
 export function baseLabel(c: Category): string {
+  if (c.baseAmount === 1000 && (c.unit === 'ml' || c.unit === 'g')) return c.unit === 'ml' ? '1L당' : '1kg당'
   return c.baseAmount === 1 ? `1${c.unit}당` : `${c.baseAmount}${c.unit}당`
 }
 

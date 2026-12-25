@@ -22,8 +22,14 @@ export function matchPath(pattern: string, path: string): Record<string, string>
   const params: Record<string, string> = {}
   for (let i = 0; i < a.length; i++) {
     const m = a[i].match(SEG)
-    if (m) params[m[1]] = decodeURIComponent(b[i])
-    else if (a[i] !== b[i]) return null
+    if (m) {
+      // 잘린 % 글자처럼 풀 수 없는 주소는 없는 화면으로
+      try {
+        params[m[1]] = decodeURIComponent(b[i])
+      } catch {
+        return null
+      }
+    } else if (a[i] !== b[i]) return null
   }
   return params
 }

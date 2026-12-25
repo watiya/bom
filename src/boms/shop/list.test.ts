@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, dateLabel, daysLeft, loadList, markBought, nextDate, parseWeeks, rebuyDue, removeItem, saveList, upsertItem, LIST_KEY, LIST_MAX, type ListItem } from './list'
+import { addDays, byDue, dateLabel, daysLeft, dueText, isDate, loadList, markBought, nextDate, parseWeeks, putItem, rebuyDue, removeItem, saveList, upsertItem, LIST_KEY, LIST_MAX, type ListItem } from './list'
 
 const memory = () => {
   const m = new Map<string, string>()
@@ -84,5 +84,36 @@ describe('저장', () => {
     for (let i = 0; i < LIST_MAX + 1; i++) list = upsertItem(list, { ...tissue, id: `i${i}` })
     expect(list).toHaveLength(LIST_MAX)
     expect(list[0].id).toBe(`i${LIST_MAX}`)
+  })
+})
+
+describe('시트에서 정한 대로', () => {
+  const a = { id: 's1', categoryId: 'tissue', name: '휴지', lastBought: '2026-12-01', cycleWeeks: 4, onMain: true }
+  it('산 날을 비우면 비운 대로 저장하고, 줄은 늘지 않는다', () => {
+    const next = putItem([a], { ...a, lastBought: undefined })
+    expect(next).toHaveLength(1)
+    expect(next[0].lastBought).toBeUndefined()
+  })
+  it('없던 품목은 맨 앞에 담는다', () => {
+    expect(putItem([a], { ...a, id: 'egg', categoryId: 'egg' }).map((x) => x.id)).toEqual(['egg', 's1'])
+  })
+  it('품목 42개를 다 담아도 밀려나지 않는다', () => {
+    let l: ListItem[] = []
+    for (let i = 0; i < 42; i++) l = putItem(l, { ...a, id: `x${i}` })
+    expect(l).toHaveLength(42)
+  })
+  it('다시 살 때 글자', () => {
+    expect(dueText('2026-12-29', '2026-12-25')).toBe('12월 29일')
+    expect(dueText('2026-12-25', '2026-12-25')).toBe('오늘')
+    expect(dueText('2026-12-20', '2026-12-25')).toBe('5일 지남')
+    expect(dueText('2027-12-24', '2026-12-25')).toBe('2027년 12월 24일')
+  })
+  it('가까운 순, 날짜 없는 것은 뒤', () => {
+    const l = [{ ...a, id: 'none', lastBought: undefined }, { ...a, id: 'far', cycleWeeks: 8 }, a]
+    expect(byDue(l, '2026-12-25').map((x) => x.id)).toEqual(['s1', 'far', 'none'])
+  })
+  it('달력에 없는 날짜는 버린다', () => {
+    expect(isDate('2026-02-31')).toBe(false)
+    expect(isDate('2026-02-28')).toBe(true)
   })
 })

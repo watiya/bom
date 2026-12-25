@@ -1,7 +1,9 @@
 // 이사 기기 저장. 키 bom:move-<이름>:v1, 쓰면 notifyChange() 로 화면과 메인이 다시 읽는다
 import { notifyChange, useStoreVersion } from '../../lib/store'
 import { normalizeChecks } from './contract'
-import { archiveMove, EMPTY_CONTRACT, normalizeContract, type Candidate, type ContractState, normalizeCandidates } from './candidates'
+import type { HomeData } from '../../lib/home'
+import { todayStr } from '../../lib/services'
+import { archiveMove, EMPTY_CONTRACT, normalizeContract, signContract, type Candidate, type ContractState, normalizeCandidates } from './candidates'
 import { normalizeDone, type DoneMap } from './tasks'
 import { DEAL_ORDER, TYPE_ORDER, type Deal, type TypeKey } from './rent'
 
@@ -77,6 +79,14 @@ export function useDone(): DoneMap {
   useStoreVersion()
   return loadDone()
 }
+
+/** 「이 집으로 계약」 뒤 우리 집을 저장했을 때. was 는 저장 전 우리 집: 이사일이 이미 지났으면 새 이사라 처리한 일도 새로 센다 */
+export function finishContract(id: string, was: HomeData) {
+  if (was.moveDate && was.moveDate < todayStr()) saveDone({})
+  saveContract(signContract(loadContract(), id, todayStr()))
+}
+/** 계약 취소: 집 찾기로 돌아감. 우리 집 값과 후보는 그대로 */
+export const undoContract = () => saveContract(EMPTY_CONTRACT)
 
 /** 이사 봄을 숨기며 한 이사를 접는다 (결정 22) */
 export function archiveCurrentMove() {

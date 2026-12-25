@@ -130,14 +130,51 @@ export function intoSeason(d: DateStr, months: number[]): DateStr {
   return d
 }
 
+/** 이미 지난 다음 때를 지금 철에 맞춘다. 철이 아니면 다음 철 첫날, 지난 철에 밀린 일이면 이번 철 첫날 */
+function rollSeason(d: DateStr, months: number[], today: DateStr): DateStr {
+  if (d >= today || new Set(months).size >= 12) return d
+  if (!months.includes(monthOf(today))) return intoSeason(today, months)
+  let start = `${today.slice(0, 7)}-01`
+  while (months.includes(monthOf(addMonths(start, -1)))) start = addMonths(start, -1)
+  return d < start ? start : d
+}
+
 /** 미루기까지 반영하기 전의 다음 때. 주기도 날짜도 없으면 null */
 export function nextDue(it: Item, today: DateStr): DateStr | null {
   if (!it.cycle) return it.due ?? null
-  if (!it.last) return today
-  let d = addCycle(it.last, it.cycle)
-  if (it.baseMonth) d = nearestBase(d, it.baseMonth)
-  if (it.months?.length) d = intoSeason(d, it.months)
+  let d = it.last ? addCycle(it.last, it.cycle) : today
+  if (it.last && it.baseMonth) {
+    d = nearestBase(d, it.baseMonth)
+    // 주기가 짧으면 가장 가까운 기준 달이 마지막으로 한 날보다 앞일 수 있다. 그때는 그다음 해로
+    while (d <= it.last) d = addMonths(d, 12)
+  }
+  if (it.months?.length) d = rollSeason(intoSeason(d, it.months), it.months, today)
   return d
+}
+
+/** 켜 두었는데 다가오는 일에 안 보이는 까닭. 보이거나 꺼 두었으면 null */
+export type Hidden = 'snooze' | 'season' | 'done' | 'empty'
+export function hiddenWhy(it: Item, today: DateStr): Hidden | null {
+  if (!it.on || isListed(it, today)) return null
+  if (nextDue(it, today) === null) return !it.preset && it.last ? 'done' : 'empty'
+  return it.snoozeUntil && it.snoozeUntil > today ? 'snooze' : 'season'
+}
+
+/** 「6~9월」, 이어지지 않으면 「3, 9월」, 해를 넘기면 「11~2월」 */
+export function monthsLabel(months: number[]): string {
+  const on = new Set(months)
+  const starts = [...on].filter((m) => !on.has(m === 1 ? 12 : m - 1))
+  if (on.size > 2 && starts.length === 1) {
+    const end = ((starts[0] - 1 + on.size - 1) % 12) + 1
+    return `${starts[0]}~${end}월`
+  }
+  return `${[...on].sort((a, b) => a - b).join(', ')}월`
+}
+
+/** 다음 때가 가까운 순, 없으면 맨 뒤 */
+export function sortByDue(items: Item[], today: DateStr): Item[] {
+  const key = (i: Item) => effectiveDue(i, today) ?? '9999'
+  return [...items].sort((a, b) => key(a).localeCompare(key(b)) || a.name.localeCompare(b.name, 'ko'))
 }
 
 /** 오늘 목록에 올릴 물건인가: 켜 둔 것, 다음 때가 있는 것, 미루기가 끝난 것, 쓰는 철인 것 */
@@ -166,10 +203,11 @@ export function bucketOf(days: number, date: DateStr, today: DateStr): Bucket {
   return date <= endOfMonth(today) ? 'month' : 'later'
 }
 
-/** 「3일 지남」 · 「오늘」 · 「12일 남음」 · 6개월 넘으면 「n개월 남음」 */
+/** 「3일 지남」 · 「오늘」 · 「12일 남음」 · 60일부터 「n개월 남음」, 두 해부터 「n년 남음」 */
 export function leftLabel(days: number): string {
   if (days < 0) return `${-days}일 지남`
   if (days === 0) return '오늘'
+  if (days >= 730) return `${Math.floor(days / 365)}년 남음`
   if (days >= 60) return `${Math.floor(days / 30)}개월 남음`
   return `${days}일 남음`
 }
@@ -211,7 +249,8 @@ export function leaseRows(home: Pick<HomeData, 'expiry' | 'contract'>, today: Da
 
 export interface CareRow {
   key: string
-  kind: 'item' | 'lease'
+  /** shop = 장보기 내 목록의 다시 살 때(소모품). 관리에 저장하지 않고 보여 주기만 한다 */
+  kind: 'item' | 'lease' | 'shop'
   itemId?: string
   title: string
   /** 줄에 붙는 이름표 (종류 · 우리 집) */
@@ -242,6 +281,15 @@ export function buildRows(items: Item[], home: Pick<HomeData, 'expiry' | 'contra
   }
   for (const l of leaseRows(home, today)) rows.push({ key: l.key, kind: 'lease', title: l.title, tag: '우리 집', date: l.alert, days: l.days, bucket: bucketOf(l.days, l.alert, today), lead: LEASE_WINDOW })
   return rows.sort((a, b) => a.days - b.days || a.title.localeCompare(b.title, 'ko'))
+}
+
+/** 장보기의 다시 살 때를 다가오는 일 줄로. 메인 오늘 줄은 장보기가 올리므로 todayRows · counts 재료에는 넣지 않는다 */
+export function withRebuy(rows: CareRow[], rebuy: { id: string; name: string; due: number }[], today: DateStr): CareRow[] {
+  const more = rebuy.map<CareRow>((r) => {
+    const date = addDays(today, r.due)
+    return { key: `rebuy-${r.id}`, kind: 'shop', title: `${r.name} 다시 살 때`, tag: '장보기', date, days: r.due, bucket: bucketOf(r.due, date, today), lead: 7 }
+  })
+  return [...rows, ...more].sort((a, b) => a.days - b.days || a.title.localeCompare(b.title, 'ko'))
 }
 
 export function groupRows(rows: CareRow[]): { bucket: Bucket; rows: CareRow[] }[] {

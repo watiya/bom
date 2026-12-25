@@ -1,18 +1,14 @@
 // SV-TR 흐름: 12달 합계 · 평균 · 많이 낸 달, 항목별 쌓은 막대, 작년 같은 달 표
-import { useState, type CSSProperties } from 'react'
+import { useState } from 'react'
 import { navigate } from '../../router'
 import { Act, Btn, Empty, Src } from '../../ui'
 import { BomFrame } from '../shared'
-import { distinctMonths, stackSeries, trendSummary, yoyRows } from './calc'
-import { KIND_LABEL, activeKinds, monthNum, won, type Kind } from './model'
-import { SubTabs } from './parts'
+import { fromFirst, monthCount, seasonLess, stackSeries, trendSummary, yoyRows } from './calc'
+import { Chart, type Col } from './Chart'
+import { KIND_LABEL, activeKinds, monthLabel, monthNum, won, yearNum, type Kind } from './model'
+import { More, SubTabs } from './parts'
 import { useSheets } from './Sheets'
 import { setCutKind, useSave } from './store'
-
-/** 쌓는 순서: 위에서부터 가스 · 전기 · 수도 · 관리비 */
-const STACK: Kind[] = ['gas', 'elec', 'water', 'mgmt']
-const CLS: Record<Kind, string> = { gas: 's3', elec: 's2', water: 's1', mgmt: 's4' }
-const LEG: Record<Kind, string> = { gas: 'd3', elec: 'd2', water: '', mgmt: 'd4' }
 
 export function Tr() {
   const st = useSave()
@@ -20,32 +16,30 @@ export function Tr() {
   const { bills, setup, now } = st
   const all = activeKinds(setup)
   const [pick, setPick] = useState<Kind | null>(null)
-  const kinds = pick && all.includes(pick) ? [pick] : all
-  const series = stackSeries(bills, kinds, now)
+  const one = pick && all.includes(pick) ? pick : null
+  const kinds = one ? [one] : all
+  const series = fromFirst(stackSeries(bills, kinds, now))
   const sum = trendSummary(series)
-  const maxTotal = Math.max(0, ...series.map((s) => s.total))
-  const rows = yoyRows(bills, kinds, now).slice(0, 6)
-  const seg = (v: number) => (maxTotal <= 0 ? 0 : Math.max(2, (v / maxTotal) * 100))
+  const rows = yoyRows(bills, kinds, now)
+  const cols: Col[] = series.map((s) => ({ month: s.month, total: s.count ? s.total : null, segs: kinds.map((k) => ({ cls: `k-${k}`, v: s.parts[k] ?? 0 })) }))
+  const partOf = (m: string, k: Kind) => series.find((s) => s.month === m)?.parts[k]
+  const past = (
+    <Btn kind="pri" onClick={() => sh.past(one ?? undefined)}>
+      지난 달 몰아 넣기
+    </Btn>
+  )
 
   return (
     <BomFrame bom="save">
       <div className="sv">
         <SubTabs on={1} />
-        {distinctMonths(bills, all) < 2 ? (
-          <Empty
-            title="비교할 기록 없음"
-            sub="지난 고지서 몇 달치를 넣으면 흐름 표시"
-            action={
-              <Btn kind="pri" onClick={() => sh.past()}>
-                지난 달 몰아 넣기
-              </Btn>
-            }
-          />
+        {!all.some((k) => monthCount(bills, k)) ? (
+          <Empty title="비교할 기록 없음" sub="지난 고지서 몇 달치를 넣으면 흐름 표시" action={past} />
         ) : (
           <>
             <div className="kv">
               <div>
-                <small>12달 합계</small>
+                <small>{sum.months === 12 ? '12달 합계' : `기록 ${sum.months}달 합계`}</small>
                 <b>{won(sum.sum)}</b>
               </div>
               <div>
@@ -54,91 +48,105 @@ export function Tr() {
               </div>
               <div>
                 <small>가장 많이 낸 달</small>
-                <b>{sum.maxMonth ? `${monthNum(sum.maxMonth)}월` : '없음'}</b>
+                <b>{sum.maxMonth ? `${yearNum(sum.maxMonth) === yearNum(now) ? '' : '작년 '}${monthNum(sum.maxMonth)}월` : '없음'}</b>
               </div>
             </div>
-            <div className="chiprow pad" style={{ marginBottom: 6 }}>
-              <button type="button" className={`pill sm${pick === null ? ' on' : ''}`} onClick={() => setPick(null)}>
+            <div className="chiprow sv-kinds">
+              <button type="button" className={`pill sm${one === null ? ' on' : ''}`} aria-pressed={one === null} onClick={() => setPick(null)}>
                 전체
               </button>
               {all.map((k) => (
-                <button key={k} type="button" className={`pill sm${pick === k ? ' on' : ''}`} onClick={() => (pick === k ? navigate(`/save/${k}`) : setPick(k))}>
+                <button key={k} type="button" className={`pill sm${one === k ? ' on' : ''}`} aria-pressed={one === k} onClick={() => setPick(k)}>
                   {KIND_LABEL[k]}
                 </button>
               ))}
             </div>
-            <div className="chart">
-              <div className="top">
-                <span>달별 합계</span>
-                <span>{won(maxTotal)}</span>
-              </div>
-              <div className="bars">
-                {series.map((s) => (
-                  <div key={s.month} className={`b${s.month === sum.maxMonth ? ' max' : ''}`} style={{ justifyContent: 'flex-end' }}>
-                    {STACK.filter((k) => s.parts[k] !== undefined).map((k) => (
-                      <u key={k} className={CLS[k]} style={{ ['--v' as string]: `${seg(s.parts[k] ?? 0)}%` } as CSSProperties} />
-                    ))}
+            <Chart
+              key={one ?? 'all'}
+              cols={cols}
+              title={one ? `${KIND_LABEL[one]} 달별 금액` : '달별 합계'}
+              now={now}
+              read={(c) => (
+                <>
+                  <div className="rh">
+                    <b>{monthLabel(c.month)}</b>
+                    <b>{c.total === null ? '빈 달' : won(c.total)}</b>
                   </div>
-                ))}
+                  {!one &&
+                    kinds.map((k) => {
+                      const v = partOf(c.month, k)
+                      return (
+                        <div key={k} className="rr">
+                          <i className={`k-${k}`} />
+                          <span>{KIND_LABEL[k]}</span>
+                          <span>{v === undefined ? '빈 칸' : won(v)}</span>
+                        </div>
+                      )
+                    })}
+                </>
+              )}
+            />
+            {one && (
+              <div className="tl pad">
+                <a className="lr" href={`/save/${one}`} onClick={(e) => (e.preventDefault(), navigate(`/save/${one}`))}>
+                  <div className="tx">
+                    <div className="t1">{KIND_LABEL[one]} 기록 보기</div>
+                  </div>
+                  <span className="go">›</span>
+                </a>
               </div>
-              <div className="ml">
-                {series.map((s, i) => (
-                  <span key={s.month} className={i === series.length - 1 ? 'now' : undefined}>
-                    {monthNum(s.month)}
-                  </span>
-                ))}
+            )}
+            {sum.months < 2 && (
+              <div className="pad">
+                <Empty line title="한 달 더 넣으면 비교 시작" sub="지난 고지서 금액만 있어도 됨" action={past} />
               </div>
-              <div className="lg">
-                {STACK.filter((k) => kinds.includes(k)).map((k) => (
-                  <span key={k}>
-                    <b className={LEG[k]} />
-                    {KIND_LABEL[k]}
-                  </span>
-                ))}
-                <span>
-                  <b className="mx" />
-                  가장 많이 낸 달
-                </span>
-              </div>
-            </div>
+            )}
             {rows.length > 0 && (
               <>
-                <h2 style={{ margin: '20px 0 8px' }}>작년 같은 달 비교</h2>
-                <div className="tl pad">
+                <h2 className="sv-h2">작년 같은 달 비교</h2>
+                <div className="tl">
                   <div className="yr h">
                     <span>달</span>
-                    <span>올해</span>
-                    <span>작년</span>
+                    <span>금액(원)</span>
+                    <span>1년 전(원)</span>
                     <span>차이</span>
                   </div>
-                  {rows.map((r) => (
-                    <div key={r.month} className="yr">
-                      <b>{monthNum(r.month)}월</b>
-                      <span>{won(r.cur)}</span>
-                      <span>{won(r.prev)}</span>
-                      <b>{r.cmp.dir === 'same' ? '같음' : `${r.cmp.dir === 'up' ? '▲' : '▼'} ${r.cmp.pct}%`}</b>
-                    </div>
-                  ))}
+                  <More
+                    list={rows}
+                    n={6}
+                    row={(r) => (
+                      <div key={r.month} className="yr">
+                        <b>
+                          {monthNum(r.month)}월{yearNum(r.month) !== yearNum(now) && <small>{yearNum(r.month)}년</small>}
+                        </b>
+                        <span>{r.cur.toLocaleString('ko-KR')}</span>
+                        <span>{r.prev.toLocaleString('ko-KR')}</span>
+                        <b>{r.cmp.dir === 'same' ? '같음' : `${r.cmp.dir === 'up' ? '▲' : '▼'} ${r.cmp.pct}%`}</b>
+                      </div>
+                    )}
+                  />
                 </div>
-                <div className="tl pad">
-                  <div className="tr wrap">
-                    <div className="tx">
-                      <div className="t1">작년 같은 기간보다 적으면 캐시백 대상</div>
-                      <div className="t2">12~3월 사용량 기준</div>
+                {kinds.some((k) => k === 'gas' || k === 'elec') && seasonLess(rows, now) && (
+                  <div className="tl pad">
+                    <div className="tr wrap">
+                      <div className="tx">
+                        <div className="t1">12~3월 금액, 한 해 전보다 적음</div>
+                        <div className="t2">사용량도 줄었으면 캐시백 대상일 수 있음</div>
+                      </div>
+                      <Act
+                        onClick={() => {
+                          setCutKind(null)
+                          navigate('/save/cut')
+                        }}
+                      >
+                        캐시백 보기
+                      </Act>
                     </div>
-                    <Act
-                      onClick={() => {
-                        setCutKind(null)
-                        navigate('/save/cut')
-                      }}
-                    >
-                      줄이기
-                    </Act>
                   </div>
-                </div>
+                )}
               </>
             )}
-            <Src>{rows.length > 0 ? '작년 기록 있는 달만 표시 · 넣은 항목만 합산' : '금액은 직접 넣은 값 · 넣은 항목만 합산'}</Src>
+            <Src>{rows.length > 0 ? '작년 기록 있는 달만 비교 · 넣은 항목만 합산' : '금액은 직접 넣은 값 · 넣은 항목만 합산'}</Src>
           </>
         )}
       </div>

@@ -1,78 +1,158 @@
-// 상품 직접 넣기 [시트]: 가격은 쇼핑몰에서 읽지 않고 입력한 값만 쓴다 (manual.ts 검사)
-import { useState } from 'react'
-import { Btn, Field, Sheet } from '../../ui'
+// 상품 직접 넣기 · 고치기 [시트]: 가격은 쇼핑몰에서 읽지 않고 입력한 값만 쓴다 (manual.ts 검사)
+import { useRef, useState, type KeyboardEvent } from 'react'
+import { Btn, Sheet, useChanged } from '../../ui'
 import { todayStr } from '../../lib/services'
 import { useManual, writeManual } from './data'
-import { guessAmount, removeManual, upsertManual, validateManual, type ManualForm } from './manual'
-import type { Category } from './unitPrice'
+import { guessAmount, num, removeManual, toOffer, upsertManual, validateManual, type ManualForm, type ManualProduct } from './manual'
+import { baseLabel, formatWon, formula, rankOffers, type Category } from './unitPrice'
 
 const EMPTY: ManualForm = { link: '', title: '', price: '', shipping: '', amountPerPack: '', packCount: '1' }
+const comma = (n: number) => n.toLocaleString('ko-KR', { maximumFractionDigits: 2 })
+const formOf = (m: ManualProduct): ManualForm => ({
+  link: m.link,
+  title: m.title,
+  price: comma(m.price),
+  shipping: m.shipping ? comma(m.shipping) : '',
+  amountPerPack: comma(m.amountPerPack),
+  packCount: comma(m.packCount),
+})
 
-export function AddSheet({ category, onClose }: { category: Category; onClose: () => void }) {
+export function AddSheet({ category, edit, onClose }: { category: Category; edit?: ManualProduct; onClose: () => void }) {
   const manual = useManual()
-  const mine = manual.filter((m) => m.categoryId === category.id)
-  const [f, setF] = useState<ManualForm>(EMPTY)
+  const box = useRef<HTMLDivElement>(null)
+  const [f, setF] = useState<ManualForm>(edit ? formOf(edit) : EMPTY)
   const [tried, setTried] = useState(false)
-  const set = (k: keyof ManualForm) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
-  const r = validateManual(f, category.unit)
-  const err = (k: keyof ManualForm) => (tried && !r.ok && r.errors[k] ? <div className="err">{r.errors[k]}</div> : null)
+  /** 양 칸을 손으로 고쳤으면 상품명에서 다시 채우지 않는다 */
+  const [touched, setTouched] = useState(!!edit)
+  const [saved, setSaved] = useState('')
+  const { unit } = category
+  const dirty = useChanged(f)
+  const r = validateManual(f, unit)
+  const read = guessAmount(f.title, unit)
 
-  const submit = () => {
-    setTried(true)
-    if (!r.ok) return
-    writeManual(upsertManual(manual, { id: `${Date.now().toString(36)}`, categoryId: category.id, addedAt: todayStr(), ...r.value }))
-    onClose()
+  const change = (k: keyof ManualForm, v: string) => {
+    const next = { ...f, [k]: v }
+    if (k === 'title' && !touched) {
+      const g = guessAmount(v, unit)
+      next.amountPerPack = g?.amountPerPack ?? ''
+      next.packCount = g?.packCount ?? '1'
+    }
+    if (k === 'amountPerPack' || k === 'packCount') setTouched(true)
+    setSaved('')
+    setF(next)
   }
-  const read = () => {
-    const g = guessAmount(f.title, category.unit)
-    if (g) setF({ ...f, ...g })
+
+  const save = (more: boolean) => {
+    setTried(true)
+    if (!r.ok) {
+      requestAnimationFrame(() => box.current?.querySelector<HTMLElement>('[aria-invalid=true]')?.focus())
+      return
+    }
+    // 값을 고친 날이 가격 기준일. 이름이나 링크만 고쳤으면 그대로 둔다
+    const same = edit && edit.price === r.value.price && edit.shipping === r.value.shipping
+    const id = edit?.id ?? Date.now().toString(36)
+    writeManual(upsertManual(manual, { id, categoryId: category.id, addedAt: same ? edit.addedAt : todayStr(), ...r.value }))
+    if (!more) return onClose()
+    setSaved(r.value.title)
+    setF(EMPTY)
+    setTried(false)
+    setTouched(false)
+    box.current?.querySelector('input')?.focus()
+  }
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key !== 'Enter' || e.nativeEvent.isComposing || !(e.target instanceof HTMLInputElement)) return
+    e.preventDefault()
+    save(false)
+  }
+
+  // 넣기 전에 단위 가격과 지금 1위와의 차이를 미리 보인다
+  const others = rankOffers(manual.filter((m) => m.categoryId === category.id && m.id !== edit?.id).map((m) => toOffer(m, unit)), category)
+  const me = r.ok ? rankOffers([toOffer({ id: 'new', categoryId: category.id, ...r.value }, unit)], category)[0] : null
+  const gap = me && others[0] ? Math.round(me.unitPrice) - Math.round(others[0].unitPrice) : null
+
+  const input = (k: keyof ManualForm, label: string, o: { mode?: 'numeric' | 'decimal' | 'url'; hint?: string; name?: string } = {}) => {
+    const err = tried && !r.ok ? r.errors[k] : undefined
+    const id = `add-${k}`
+    return (
+      <div className="field">
+        <label htmlFor={id}>{label}</label>
+        <input
+          id={id}
+          className="inp val"
+          aria-label={o.name ?? label}
+          aria-invalid={!!err}
+          aria-describedby={err ? `${id}-e` : undefined}
+          autoComplete="off"
+          inputMode={o.mode}
+          value={f[k]}
+          placeholder={o.hint}
+          onChange={(e) => change(k, e.target.value)}
+          onBlur={() => {
+            const n = num(f[k])
+            if ((o.mode === 'numeric' || o.mode === 'decimal') && Number.isFinite(n)) setF((c) => ({ ...c, [k]: comma(n) }))
+          }}
+        />
+        {err && <div className="err" id={`${id}-e`}>{err}</div>}
+      </div>
+    )
   }
 
   return (
-    <Sheet title="상품 직접 넣기" onClose={onClose} foot={<Btn kind="pri" onClick={submit}>넣기</Btn>}>
-      <p className="note" style={{ marginTop: 0 }}>
-        품목 {category.name} · 가격은 쇼핑몰에서 보고 직접 입력
-      </p>
-      <Field label="상품명">
-        <input className="inp val" aria-label="상품명" value={f.title} placeholder="예: 플레인 물티슈 100매 10팩" onChange={set('title')} />
-        {err('title')}
-      </Field>
-      <button type="button" className="act q" onClick={read} style={{ marginBottom: 8 }}>
-        상품명에서 용량 읽기
-      </button>
-      <Field label="판매가 (원)">
-        <input className="inp val" aria-label="판매가" inputMode="numeric" value={f.price} onChange={set('price')} />
-        {err('price')}
-      </Field>
-      <Field label="배송비 (원, 무료면 비움)">
-        <input className="inp val" aria-label="배송비" inputMode="numeric" value={f.shipping} onChange={set('shipping')} />
-        {err('shipping')}
-      </Field>
-      <Field label={`한 팩 양 (${category.unit})`}>
-        <input className="inp val" aria-label="한 팩 양" inputMode="decimal" value={f.amountPerPack} onChange={set('amountPerPack')} />
-        {err('amountPerPack')}
-      </Field>
-      <Field label="묶음 수 (팩)">
-        <input className="inp val" aria-label="묶음 수" inputMode="numeric" value={f.packCount} onChange={set('packCount')} />
-        {err('packCount')}
-      </Field>
-      <Field label="상품 링크 (선택)">
-        <input className="inp val" aria-label="상품 링크" value={f.link} placeholder="https://" onChange={set('link')} />
-        {err('link')}
-      </Field>
-      {mine.length > 0 && (
-        <>
-          <div className="sec"><h2>넣은 상품</h2></div>
-          {mine.map((m) => (
-            <div key={m.id} className="lr" style={{ padding: '6px 0' }}>
-              <div className="tx"><div className="t1">{m.title}</div></div>
-              <button type="button" className="act q" onClick={() => writeManual(removeManual(manual, m.id))}>
-                빼기
-              </button>
+    <Sheet
+      title={edit ? '넣은 상품 고치기' : '상품 직접 넣기'}
+      dirty={dirty}
+      onClose={onClose}
+      foot={
+        edit ? (
+          <>
+            <Btn
+              kind="danger"
+              onClick={() => {
+                writeManual(removeManual(manual, edit.id))
+                onClose()
+              }}
+            >
+              빼기
+            </Btn>
+            <Btn kind="pri" onClick={() => save(false)}>저장</Btn>
+          </>
+        ) : (
+          <>
+            <Btn onClick={() => save(true)}>넣고 하나 더</Btn>
+            <Btn kind="pri" onClick={() => save(false)}>넣기</Btn>
+          </>
+        )
+      }
+    >
+      <div ref={box} onKeyDown={onKey}>
+        <p className="note" style={{ marginTop: 0 }} role="status">
+          {saved ? <b className="ok">「{saved}」 넣음. 다음 상품 입력</b> : `${category.name}. 쇼핑몰이나 마트에서 본 값 그대로 입력`}
+        </p>
+        {input('title', '상품명', { hint: `예: ${category.name} ${unit === 'ml' ? '500ml 3개' : unit === 'g' ? '500g 3개' : unit === '매' ? '100매 10팩' : unit === '롤' ? '30롤' : '20개입 2팩'}` })}
+        {!touched && f.title.trim() && (
+          <p className={`read${read ? ' on' : ''}`}>
+            {read ? `상품명에서 읽은 양 ${comma(+read.amountPerPack)}${unit}${read.packCount === '1' ? '' : ` × ${read.packCount}묶음`}. 다르면 아래에서 고치기` : '상품명에서 양을 읽지 못함. 아래에 직접 입력'}
+          </p>
+        )}
+        <div className="pair">
+          {input('price', '판매가 (원)', { mode: 'numeric', name: '판매가' })}
+          {input('shipping', '배송비 (원)', { mode: 'numeric', name: '배송비', hint: '무료면 비움' })}
+        </div>
+        <div className="pair">
+          {input('amountPerPack', `한 팩 양 (${unit})`, { mode: 'decimal', name: '한 팩 양', hint: unit === 'ml' ? '1L는 1000' : unit === 'g' ? '1kg은 1000' : undefined })}
+          {input('packCount', '묶음 수 (팩)', { mode: 'numeric', name: '묶음 수' })}
+        </div>
+        {me && (
+          <div className="pre" role="status">
+            <div>
+              {baseLabel(category)} <b>{formatWon(me.unitPrice)}</b>
+              <span>{formula(me, category.baseAmount)}</span>
             </div>
-          ))}
-        </>
-      )}
+            {gap !== null && <em className={gap < 0 ? 'win' : undefined}>{gap < 0 ? `지금 1위보다 ${formatWon(-gap)} 낮음` : gap === 0 ? '지금 1위와 같음' : `지금 1위보다 ${formatWon(gap)} 높음`}</em>}
+          </div>
+        )}
+        {input('link', '상품 링크 (선택)', { mode: 'url', name: '상품 링크', hint: 'https://' })}
+      </div>
     </Sheet>
   )
 }

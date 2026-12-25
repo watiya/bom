@@ -54,7 +54,7 @@ const move: BomModule = {
   },
   used: () => {
     const m = readMove()
-    return m.all.length > 0 || m.contracted || Object.keys(loadDone()).length > 0
+    return m.all.length > 0 || m.contracted || m.contract.stage != null || Object.keys(loadDone()).length > 0
   },
 }
 

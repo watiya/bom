@@ -20,6 +20,8 @@ export interface MoveState {
   items: Item[]
   /** 이사 할 일 화면이 열려 있나: 이사일이 있고 집 찾기 단계가 아님 */
   todoOpen: boolean
+  /** 계약 확인이 열려 있나: 계약했거나, 다른 곳에서 고른 집이라 단계를 직접 앞으로 옮김 */
+  checkOpen: boolean
   /** 이사일까지 남은 날(없으면 null) */
   left: number | null
 }
@@ -31,7 +33,7 @@ export function readMove(): MoveState {
   const all = loadCandidates()
   const contracted = isContracted(contract)
   const phase = phaseOf({ contracted, moveDate: home.moveDate, today, manual: contract.stage })
-  const items = itemsFor(home.moveDate, loadDone())
+  const items = itemsFor(home.moveDate, loadDone(), home.contract)
   return {
     today,
     home,
@@ -43,6 +45,7 @@ export function readMove(): MoveState {
     phase,
     items,
     todoOpen: !!home.moveDate && phase !== 'find',
+    checkOpen: contracted || phase !== 'find',
     left: home.moveDate ? daysBetween(today, home.moveDate) : null,
   }
 }

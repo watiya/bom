@@ -17,7 +17,7 @@ export function StageSheet({ m, auto, onClose }: { m: MoveState; auto: Phase; on
   return (
     <Sheet title="단계 바꾸기" onClose={onClose}>
       <p className="note" style={{ marginTop: 2 }}>
-        단계는 우리 집 정보(계약, 이사일)로 정해짐. 틀리면 직접 고르기
+        계약과 이사일로 정해짐. 다른 곳에서 이미 계약했거나 단계가 틀리면 직접 고르기
       </p>
       <div className="opts" style={{ marginTop: 10 }}>
         {PHASES.map((p) => (
@@ -28,7 +28,7 @@ export function StageSheet({ m, auto, onClose }: { m: MoveState; auto: Phase; on
       </div>
       <div style={{ marginTop: 14 }}>
         <Btn block dis={m.contract.stage == null} onClick={() => set(null)}>
-          자동으로 두기 · 지금 {PHASES.find((p) => p.id === auto)!.label}
+          자동으로 두기 · {PHASES.find((p) => p.id === auto)!.label}
         </Btn>
       </div>
     </Sheet>
@@ -64,7 +64,7 @@ export function HideSheet({ today, onClose }: { today: string; onClose: () => vo
       }
     >
       <p className="note" style={{ marginTop: 4 }}>
-        메인 블록과 아래 탭에서 빠짐. 다시 켜면 후보는 지난 이사로 접히고 단계는 집 찾기부터
+        메인과 아래 탭에서 빠짐. 다시 켜면 후보는 지난 이사로 접히고 단계는 집 찾기부터
       </p>
       <Callout>그대로 두면 30일 동안 다시 묻지 않음</Callout>
     </Sheet>
@@ -92,5 +92,17 @@ export function TaskSheet({ item, onDone, onUndo, onClose }: { item: Item; onDon
       )}
       <p className="src">법 · 기한은 바뀔 수 있음. 기관에서 확인</p>
     </Sheet>
+  )
+}
+
+/** 할 일 줄의 글 부분. 누르면 이유와 링크 */
+export function TaskLine({ i, today, onOpen }: { i: Item; today: string; onOpen: () => void }) {
+  return (
+    <button type="button" className="rb" onClick={onOpen}>
+      <span className="tx">
+        <span className="t1">{i.task.title}</span>
+        <span className="t2">{i.done ? `${shortDate(i.done)} 처리` : i.due < today ? <b>기한 {shortDate(i.due)} 지남</b> : `기한 ${shortDate(i.due)}`}</span>
+      </span>
+    </button>
   )
 }

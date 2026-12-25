@@ -25,6 +25,9 @@ export interface PriceData {
   asOf: string
 }
 
+/** 실거래 자료가 연결됐나. lookupPrice 를 채울 때 같이 true 로 (화면 안내 문구가 이걸 봄) */
+export const PRICE_READY: boolean = false
+
 export function lookupPrice(_q: PriceQuery): PriceData | null {
   return null
 }

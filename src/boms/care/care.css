@@ -1,7 +1,6 @@
 /* 관리 봄 화면 보조 스타일. 시안 care/_care.css 에서 옮김, 관리 봄 안에서만 걸리게 body[data-service=care] 로 한정 */
 body[data-service=care] .btn .i{width:18px;height:18px}
 body[data-service=care] .chiprow.tight .pill{padding:0 14px}
-body[data-service=care] .slot{width:32px;flex:none;display:flex;align-items:center;justify-content:center}
 body[data-service=care] .chk{width:26px;height:26px;border-radius:50%;border:1.5px solid var(--mute);display:flex;align-items:center;justify-content:center;color:var(--point-on);flex:none}
 body[data-service=care] .chk .i{width:16px;height:16px;stroke-width:2.25}
 body[data-service=care] .chk.on{background:var(--point);border-color:var(--point)}
@@ -17,15 +16,14 @@ body[data-service=care] .grp.lt i{color:var(--ink)}
 body[data-service=care] .hero .ph{color:var(--point-on);border-bottom-color:rgba(23,23,23,.5)}
 body[data-service=care] .tl.pad{padding:16px}
 body[data-service=care] .tl.pad .field:first-child{margin-top:0}
-body[data-service=care] .nohome{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+body[data-service=care] .nohome{display:flex;align-items:center;gap:12px;margin-bottom:12px}
 body[data-service=care] .nohome .tx{flex:1;min-width:0}
 body[data-service=care] .nohome .t1{font-size:15px;font-weight:700;line-height:1.3}
 body[data-service=care] .nohome .t2{font-size:13px;color:var(--sub);margin-top:2px;line-height:1.4}
-body[data-service=care] .stickf{position:fixed;bottom:0;left:50%;margin-left:-195px;width:390px;padding:12px 16px 24px;background:var(--bg);box-shadow:0 -1px 0 var(--line);z-index:6}
-body[data-service=care] .stickf .tgl{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;font-weight:600;margin-bottom:12px}
 body[data-service=care] .subq{border-top:1px solid var(--line);padding:12px 16px 16px}
 body[data-service=care] .subq .q{font-size:13px;font-weight:600;color:var(--sub);margin-bottom:8px}
 body[data-service=care] .unit{display:flex;gap:6px;flex:none}
+body[data-service=care] .unit .pill{min-width:44px;justify-content:center}
 body[data-service=care] .pad .num .inp{flex:1}
 body[data-service=care] .sum{display:flex;justify-content:space-between;align-items:center;background:#fff;border-radius:16px;box-shadow:var(--sh-card);padding:16px;margin-bottom:12px}
 body[data-service=care] .sum .k{font-size:13px;font-weight:600;color:var(--sub)}
@@ -38,8 +36,55 @@ body[data-service=care] .pad .inp.focus{border-color:var(--ink)}
 body[data-service=care] .hero.cp{padding:16px 20px 18px}
 body[data-service=care] .hero.cp .t{font-size:22px;margin:2px 0 2px}
 body[data-service=care] .hero.cp .btn{margin-top:12px;height:40px}
-body[data-service=care] .chiprow.tight{margin-bottom:6px}
-body[data-service=care] .care-pad{padding-bottom:150px}
+body[data-service=care] .chiprow.tight{margin-bottom:11px}
 body[data-service=care] .tr .chk,body[data-service=care] .tr .act{cursor:pointer}
-body[data-service=care] .mon{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
-body[data-service=care] .photo{width:44px;height:44px;border-radius:10px;object-fit:cover;flex:none}
+
+/* 처리 칸 : 원은 26, 누르는 자리는 44 */
+body[data-service=care] .slot{width:44px;height:44px;margin:-4px -8px -4px -10px;flex:none;display:flex;align-items:center;justify-content:center}
+body[data-service=care] .pickrow .slot{margin:-4px -9px}
+body[data-service=care] button.slot,body[data-service=care] button.tx,body[data-service=care] button.tr{cursor:pointer}
+body[data-service=care] .tr button.tx{text-align:left;align-self:stretch}
+body[data-service=care] button.tr{width:100%;text-align:left}
+body[data-service=care] .pickrow{min-height:60px}
+body[data-service=care] .pickrow .tx>span{display:block}
+body[data-service=care] .pickrow:disabled{cursor:default}
+
+/* 추가 화면 : 단추는 목록 바로 아래, 목록이 길면 화면 바닥에 붙음 */
+body[data-service=care] .after{margin-top:12px}
+body[data-service=care] .rest{margin-top:14px}
+body[data-service=care] .stickf{position:sticky;bottom:0;z-index:6;margin:4px -16px 0;padding:12px 16px 16px;background:linear-gradient(rgba(247,247,247,0),var(--bg) 12px)}
+
+/* 물건 상세 */
+body[data-service=care] .hero .acts{display:flex;flex-wrap:wrap;gap:8px}
+body[data-service=care] .hero.cp .btn{height:44px}
+body[data-service=care] .mon{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;padding:0 12px 14px}
+body[data-service=care] .mon .pill{padding:0;justify-content:center}
+body[data-service=care] .monsrc{margin:-4px 16px 14px}
+body[data-service=care] .photo{display:block;width:100%;height:200px;object-fit:cover}
+body[data-service=care] .photo+.lr{border-top:0}
+body[data-service=care] .lr.file{position:relative;cursor:pointer}
+body[data-service=care] .lr.file input{position:absolute;inset:0;width:100%;max-width:none;height:100%;opacity:0;cursor:pointer}
+body[data-service=care] .src.warn,body[data-service=care] .t2.warn{color:#c4271c}
+body[data-service=care] .field .src{margin:8px 0 0}
+
+/* 긴 이름 */
+body[data-service=care] .hd.sub{grid-template-columns:minmax(max-content,1fr) minmax(0,auto) minmax(0,1fr)}
+body[data-service=care] .hd.sub .ttl{min-width:0;overflow:hidden}
+body[data-service=care] .lr .t1,body[data-service=care] .sheet-h h2{overflow-wrap:anywhere}
+body[data-service=care] .sheet-h .btn{flex:none}
+body[data-service=care] .sheet-h{gap:12px}
+body[data-service=care] .lr .v{max-width:62%;overflow-wrap:anywhere;text-align:right}
+body[data-service=care] .memo{overflow-wrap:anywhere}
+body[data-service=care] .pill .cut{max-width:180px;overflow:hidden;text-overflow:ellipsis}
+
+/* 한 줄에 붙어 있는 칩은 높이 자체를 44 로. 나머지 누르는 자리는 공통 ui.css */
+body[data-service=care] .mon .pill,body[data-service=care] .unit .pill,body[data-service=care] .opts .pill{height:44px}
+
+/* 키보드 초점 */
+body[data-service=care] .lr.file:focus-within:has(:focus-visible){outline:2px solid var(--ink);outline-offset:-2px;border-radius:12px}
+
+
+/* 줄 제목은 두 줄까지. 만기 알림 둘이 320 에서 같은 글자로 잘리지 않게 */
+body[data-service=care] .tr .t1{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+body[data-service=care] :is(.tx,.empty,.src){word-break:keep-all}
+body[data-service=care] .tr .t1{text-wrap:balance}

@@ -2,7 +2,7 @@
 import { todayStr } from '../../lib/services'
 import { notifyChange } from '../../lib/store'
 import {
-  CATEGORIES, MAX_PEOPLE, balancesOf, carryOf, addMonth, emptyMonth, monthOf, sharesFor, spendFromFixed,
+  CATEGORIES, MAX_PEOPLE, balancesOf, carryOf, addMonth, emptyMonth, monthOf, resplit, sharesFor, spendFromFixed,
   type Fixed, type House, type MonthRec, type Person, type Sent, type Spend, type SpendMode,
 } from './calc'
 
@@ -53,6 +53,9 @@ export function normalizeMode(v: unknown): SpendMode {
   }
 }
 
+/** 숨긴 사람까지 합쳐 적어 둘 수 있는 사람 수. 넘으면 읽을 때 잘리므로 화면에서도 여기까지만 더한다 */
+export const MAX_ALL = MAX_PEOPLE + 4
+
 export function normalizeHouse(raw: unknown): House | null {
   const r = obj(raw)
   if (!Array.isArray(r.people)) return null
@@ -62,7 +65,7 @@ export function normalizeHouse(raw: unknown): House | null {
     const o = obj(p)
     const id = str(o.id)
     const name = str(o.name).trim()
-    if (!id || !name || seen.has(id) || people.length >= MAX_PEOPLE + 4) continue
+    if (!id || !name || seen.has(id) || people.length >= MAX_ALL) continue
     seen.add(id)
     people.push({ id, name, ...(o.hidden === true ? { hidden: true } : {}), ...(str(o.memo) ? { memo: str(o.memo) } : {}) })
   }
@@ -191,6 +194,8 @@ export function removeSpend(id: string) {
 
 /** 고정비를 그 달 쓴 돈으로 넣는다 */
 export function insertFixed(f: Fixed, month: string, amount: number, house: House, over?: { date?: string; payer?: string }) {
+  // 같은 달에 두 번 들어가지 않게
+  if (loadMonths()[month]?.inserted.includes(f.id)) return
   const sp = spendFromFixed({ ...f, payer: over?.payer ?? f.payer }, month, amount, house, newId(), todayStr())
   if (over?.date) sp.date = over.date
   saveSpends([...loadSpends(), sp])
@@ -216,21 +221,30 @@ export function unmarkSent(month: string, from: string, to: string, amount: numb
   saveMonths({ ...ms, [month]: { ...rec, sent: rec.sent.filter((_, k) => k !== i) } })
 }
 
+type Months = Record<string, MonthRec>
+
+/** 그 달 이월을 갈아 끼운다(남은 돈이 없으면 이월 자리를 지운다) */
+function withCarry(ms: Months, month: string, carry: Record<string, number>): Months {
+  const { carry: old, ...rest } = ms[month] ?? emptyMonth()
+  if (!old && !Object.keys(carry).length) return ms
+  return { ...ms, [month]: Object.keys(carry).length ? { ...rest, carry } : rest }
+}
+
+/** month 부터 마감이 이어진 달을 따라가며 다음 달 이월을 다시 셈한다. 가운데 달을 풀었다 닫아도 뒤 달 이월이 옛값으로 남지 않는다 */
+function carryOn(ms: Months, month: string): Months {
+  const spends = loadSpends()
+  let out = ms
+  for (let m = month; out[m]?.closedAt; m = addMonth(m, 1)) {
+    const v = monthView(m, spends, out)
+    out = withCarry(out, addMonth(m, 1), carryOf(monthBalances(v), v.rec.sent))
+  }
+  return out
+}
+
 /** 마감: 안 보낸 돈은 다음 달 첫 잔액으로 넘긴다 */
 export function closeMonth(month: string) {
-  const v = monthView(month)
-  const bal = monthBalances(v)
-  const next = addMonth(month, 1)
   const ms = loadMonths()
-  const carry = carryOf(bal, v.rec.sent)
-  const nextRec = ms[next] ?? emptyMonth()
-  const { carry: _old, ...nextRest } = nextRec
-  void _old
-  saveMonths({
-    ...ms,
-    [month]: { ...v.rec, closedAt: todayStr() },
-    [next]: Object.keys(carry).length ? { ...nextRest, carry } : nextRest,
-  })
+  saveMonths(carryOn({ ...ms, [month]: { ...(ms[month] ?? emptyMonth()), closedAt: todayStr() } }, month))
 }
 
 /** 마감 풀기: 보냄 표시는 그대로, 다음 달로 넘긴 돈은 거둔다 */
@@ -241,17 +255,20 @@ export function reopenMonth(month: string) {
   const { closedAt: _c, ...rest } = rec
   void _c
   const next = addMonth(month, 1)
-  const nr = ms[next]
-  const out = { ...ms, [month]: rest }
-  if (nr?.carry) {
-    const { carry: _k, ...nrest } = nr
-    void _k
-    out[next] = nrest
-  }
-  saveMonths(out)
+  saveMonths(carryOn(withCarry({ ...ms, [month]: rest }, next, {}), next))
 }
 
-/** 사람 몫을 바꾸는 쓴 돈 저장(몫을 새로 계산해 붙인다) */
-export function buildSpend(base: Omit<Spend, 'shares' | 'month'>, house: House): Spend {
-  return { ...base, month: monthOf(base.date), shares: sharesFor(base.amount, base.payer, base.mode, house) }
+/** 이 사람이 남긴 기록이 있나. 있으면 지우지 않고 숨기기만 한다 */
+export function personUsed(id: string): boolean {
+  const inMode = (m: SpendMode) => (m.kind === 'one' && m.id === id) || (m.kind === 'exclude' && m.ids.includes(id)) || (m.kind === 'direct' && !!m.amounts[id])
+  return (
+    loadSpends().some((s) => s.payer === id || id in s.shares || inMode(s.mode)) ||
+    loadFixed().some((f) => f.payer === id || inMode(f.mode)) ||
+    Object.values(loadMonths()).some((r) => id in (r.carry ?? {}) || r.sent.some((t) => t.from === id || t.to === id))
+  )
+}
+
+/** 사람 몫을 바꾸는 쓴 돈 저장(몫을 새로 계산해 붙인다). 고치는 중이면 prev 로 그때 나눈 사람을 지킨다 */
+export function buildSpend(base: Omit<Spend, 'shares' | 'month'>, house: House, prev?: Spend): Spend {
+  return { ...base, month: monthOf(base.date), shares: prev ? resplit(base, prev, house) : sharesFor(base.amount, base.payer, base.mode, house) }
 }

@@ -46,8 +46,9 @@ const sortBills = (l: Bill[]) => [...l].sort((a, b) => (a.month === b.month ? a.
 export function upsertBill(b: Bill) {
   write(K.bills, sortBills([...loadBills().filter((x) => x.id !== b.id), b]))
 }
-export function upsertMany(list: Bill[]) {
-  const ids = new Set(list.map((b) => b.id))
+/** 여러 달을 한 번에. drop 은 같이 지울 기록 id */
+export function upsertMany(list: Bill[], drop: string[] = []) {
+  const ids = new Set([...list.map((b) => b.id), ...drop])
   write(K.bills, sortBills([...loadBills().filter((x) => !ids.has(x.id)), ...list]))
 }
 export function removeBill(id: string) {

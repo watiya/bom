@@ -3,7 +3,7 @@
 import type { Cycle, Item, Lead } from './model'
 
 export type PresetKind = 'check' | 'clean' | 'replace' | 'visit'
-export const KIND_LABEL: Record<PresetKind, string> = { check: '점검', clean: '청소', replace: '교체', visit: '받는 점검' }
+export const KIND_LABEL: Record<PresetKind, string> = { check: '점검', clean: '청소', replace: '교체', visit: '기사 방문 점검' }
 
 export const CHECKED = '2026-12-09'
 
@@ -54,7 +54,7 @@ export const PRESETS: Preset[] = [
     name: '도시가스 안전점검',
     kind: 'visit',
     doneTitle: '도시가스 안전점검',
-    pickMeta: '받는 점검 · 지역 도시가스사 기준',
+    pickMeta: '기사 방문 점검 · 지역 도시가스사 기준',
     cycles: { cook: mo(12), heat: mo(6) },
     def: 'heat',
     sources: [
@@ -73,7 +73,7 @@ export const PRESETS: Preset[] = [
     def: 'etc',
     baseMonth: 10,
     sources: [{ label: '행정안전부 정책브리핑(2017-11-23)', url: 'https://www.korea.kr/briefing/policyBriefingView.do?newsId=148845160' }],
-    note: '난방 시작 전 점검 · 1년 1회는 2차 보도 기준',
+    note: '난방 시작 전 점검 · 1년 1회는 언론 보도 기준, 공식 기준 확인 전',
   },
   {
     id: 'ac',

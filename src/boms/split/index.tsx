@@ -18,7 +18,7 @@ function snapshot() {
   const view = monthView(month, loadSpends())
   const pending = fixedPending(loadFixed(), month, view.rec)
   const plan = settle(monthBalances(view), view.rec.sent)
-  const open: Transfer[] = plan.changed ? plan.diff : plan.lines.filter((l) => !l.sent)
+  const open: Transfer[] = view.closed ? [] : plan.changed ? plan.diff : plan.lines.filter((l) => !l.sent)
   return { house, month, view, pending, open }
 }
 
@@ -34,8 +34,8 @@ function SplitBlock({ first }: { first: boolean }) {
     <div className="m">
       <b>이번 달 송금</b>
       <br />
-      {top ? `${nameIn(s.house, top.from)} → ${nameIn(s.house, top.to)} ${won(top.amount)}${open.length > 1 ? ` 외 ${open.length - 1}줄` : ''}` : s.view.spends.length === 0 ? '이번 달 기록 없음' : '이번 달 정산 끝'}
-      {s.pending.length > 0 && (
+      {top ? `${nameIn(s.house, top.from)} → ${nameIn(s.house, top.to)} ${won(top.amount)}${open.length > 1 ? ` 외 ${open.length - 1}건` : ''}` : s.view.closed ? '이번 달 마감' : s.view.spends.length === 0 && !s.view.rec.sent.length ? '이번 달 기록 없음' : '이번 달 정산 끝'}
+      {s.pending.length > 0 && !s.view.closed && (
         <>
           <br />
           고정비 {s.pending.length}개 넣기 전

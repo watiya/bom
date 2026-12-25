@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
+import { searchItems } from '../discard/logic'
 import { symptoms } from './data'
-import { filterSymptoms, payMode, priceText, signalOf, smsHref, startsInDanger, telHref } from './logic'
+import { CONTRACT_NOTE, dangerCalls, discardHref, filterSymptoms, payMode, priceText, signalOf, smsHref, spotFor, startsInDanger, telHref } from './logic'
 
 describe('증상 찾기', () => {
   test('검색은 띄어쓰기를 무시하고 이름 · 설명에서 찾음', () => {
@@ -11,7 +12,55 @@ describe('증상 찾기', () => {
     expect(filterSymptoms(symptoms, '', 'water')).toHaveLength(6)
     expect(filterSymptoms(symptoms, '변기', 'electric')).toEqual([])
     expect(filterSymptoms(symptoms, '없는말없는말', null)).toEqual([])
-    expect(filterSymptoms(symptoms, '   ', null)).toHaveLength(12)
+    expect(filterSymptoms(symptoms, '   ', null)).toHaveLength(18)
+  })
+})
+
+describe('일상말로 찾기', () => {
+  const ids = (q: string) => filterSymptoms(symptoms, q, null).map((s) => s.id)
+  test.each([
+    ['물 새', 'faucet-leak'],
+    ['물이 새요', 'ceiling-sag'],
+    ['정전', 'breaker-trip'],
+    ['전기가 나갔어요', 'breaker-trip'],
+    ['불이 안 켜져요', 'light-flicker'],
+    ['타는 냄새', 'breaker-trip'],
+    ['가스 냄새', 'boiler-error'],
+    ['뜨거운 물', 'no-hot-water'],
+    ['온수가 안 나와요', 'no-hot-water'],
+    ['변기 막혔어요', 'toilet-clog'],
+    ['하수구 막힘', 'sink-clog'],
+    ['물이 안 나와요', 'frozen-pipe'],
+    ['문이 안 열려요', 'doorlock-dead'],
+    ['문고리', 'door-latch'],
+    ['모기장', 'screen-torn'],
+    ['곰팡이', 'wall-mold'],
+    ['창문에 물', 'window-condensation'],
+  ])('%s → %s', (q, id) => expect(ids(q)).toContain(id))
+  test('가스 냄새에 배수구 냄새를 내지 않음, 이름이 맞는 카드가 먼저', () => {
+    expect(ids('가스 냄새')).not.toContain('drain-smell')
+    expect(ids('곰팡이')[0]).toBe('wall-mold')
+    expect(ids('보일러')[0]).toBe('boiler-error')
+  })
+})
+
+describe('카드 이어지는 곳', () => {
+  const by = (id: string) => symptoms.find((s) => s.id === id)!
+  test('위험 전화는 자료 그대로, 전기 카드는 한국전력도', () => {
+    expect(dangerCalls(by('breaker-trip')).map((c) => c.tel)).toEqual(['119', '123'])
+    expect(dangerCalls(by('toilet-clog')).map((c) => c.tel)).toEqual(['119'])
+  })
+  test('설비 자리: 얼면 수도, 천장 누수면 차단기, 문은 없음', () => {
+    expect(['faucet-leak', 'outlet-dead', 'boiler-error', 'frozen-pipe', 'ceiling-sag', 'doorlock-dead', 'wall-mold'].map((i) => spotFor(by(i)))).toEqual(['water', 'breaker', 'boiler', 'water', 'breaker', null, null])
+  })
+  test('전세권 기준은 전세에만', () => expect(Object.keys(CONTRACT_NOTE)).toEqual(['jeonse']))
+  test('버리는 법: 결과가 있는 말만 검색어로', () => {
+    const has = (q: string) => searchItems(q).length > 0
+    const q = (e: { symptomId?: string; title: string }) => new URL(discardHref(e, has), 'http://x').searchParams.get('q')
+    for (const id of ['light-flicker', 'doorlock-dead']) expect(has(q({ symptomId: id, title: '' })!)).toBe(true)
+    expect(discardHref({ symptomId: 'toilet-clog', title: '변기 막힘' }, has)).toBe('/discard')
+    expect(q({ title: '형광등 교체' })).toBeTruthy()
+    expect(discardHref({ title: '없는말없는말' }, has)).toBe('/discard')
   })
 })
 

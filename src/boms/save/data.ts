@@ -1,5 +1,5 @@
 // 아끼기 정적 자료. 값마다 출처 · 기준일을 함께 둔다. 화면은 이 파일 밖의 숫자를 지어내지 않는다 (근거: akkyeobom/RESEARCH.md)
-import type { Contract, Kind } from './model'
+import type { Contract, Kind, Month } from './model'
 
 /** 자료 한 번 찾기의 결과. 없으면 「자료 없음」으로 화면이 비워 둔다 (다른 봄 adapter 와 같은 모양) */
 export type Lookup<T> = { status: 'ok'; data: T } | { status: 'none' }
@@ -7,7 +7,7 @@ export type Lookup<T> = { status: 'ok'; data: T } | { status: 'none' }
 // ---- 한전 주택용 전력 요금표 (누진 구간) ----
 export const TARIFF_META = {
   effective: '2023-11-09',
-  checked: '2026-12-09',
+  checked: '2026-12-25',
   source: '한전 사이버지점 주택용 전력 요금표',
   url: 'https://cyber.kepco.co.kr/ckepco/front/jsp/CY/E/E/CYEEHP00101.jsp',
 } as const
@@ -68,7 +68,7 @@ export const TIPS: Tip[] = [
 ]
 
 export const tipsOf = (kind: Kind): Tip[] => TIPS.filter((t) => t.kind === kind)
-export const seasonTips = (): Tip[] => TIPS.filter((t) => t.season)
+export const seasonTips = (kinds: Kind[]): Tip[] => TIPS.filter((t) => t.season && kinds.includes(t.kind))
 export const tipById = (id: string): Tip | undefined => TIPS.find((t) => t.id === id)
 /** 11~3월 */
 export const isWinter = (monthNo: number): boolean => monthNo >= 11 || monthNo <= 3
@@ -78,14 +78,38 @@ export interface Rebate {
   id: 'gas' | 'elec'
   title: string
   rule: string
+  /** 덧붙이는 조건 한 줄 */
+  more: string
   src: string
+  url: string
+  /** 이 기준이 확인된 마지막 달. 지나면 새 공고를 보라고 알린다 */
+  until: Month
 }
 
+// 가스: 시행 · 신청 기간은 K-가스캐시백 공지 「26년 동절기 도시가스 절약 캐시백 시행 알림」(전차와 동일), 단가 · 기온 보정은 「캐시백 지급안내」. 2026-12-25 확인
+// 전기: 정책브리핑 newsId=148967484 · 148967308 (2026년 7~12월 한시 기준). 2026-12-25 확인. 2027년 기준은 못 찾음
 export const REBATES: Rebate[] = [
-  { id: 'gas', title: '도시가스 캐시백', rule: '12~3월 사용량이 전년 같은 기간보다 3% 이상 줄면 ㎥당 50~200원 지급', src: '2025-26 시즌 기준 · 정책브리핑 2025-12-18' },
-  { id: 'elec', title: '주택용 전기 캐시백', rule: '직전 2개년 평균보다 3% 이상 줄면 kWh당 30~100원, 한도 30%', src: '정책브리핑 2025-12-18' },
+  {
+    id: 'gas',
+    title: '도시가스 캐시백',
+    rule: '12~3월 사용량이 작년 같은 기간보다 3% 이상 줄면 ㎥당 50~200원',
+    more: '2027년 3월까지 신청, 기온이 오른 지역은 기준도 오름',
+    src: 'K-가스캐시백 · 2026-12-25 확인',
+    url: 'https://k-gascashback.or.kr/ko/',
+    until: '2027-03',
+  },
+  {
+    id: 'elec',
+    title: '주택용 전기 캐시백',
+    rule: '직전 2개년 같은 달 평균보다 1% 이상 줄면 kWh당 최대 120원',
+    more: '2026년 7~12월 기준, 절감률 30%까지 인정',
+    src: '정책브리핑 2026-07-02 · 2026-12-25 확인',
+    url: 'https://www.korea.kr/news/policyNewsView.do?newsId=148967484',
+    until: '2026-12',
+  },
 ]
-export const REBATE_NOTE = '작년 기준 안내, 올해 공고 확인'
+/** 확인된 기간이 지난 기준인가 */
+export const rebateOld = (r: Rebate, now: Month): boolean => now > r.until
 
 // ---- 바깥 도움 (열어 본 주소만) ----
 export interface Outside {
@@ -101,5 +125,3 @@ export const OUTSIDE: Outside[] = [
   { id: 'water', title: '수도 요금표', sub: 'K-water', url: 'https://www.kwater.or.kr/cust/sub04/rateconsumerPage.do?s_mid=1548' },
 ]
 export const outsideOf = (id: string): Outside => OUTSIDE.find((o) => o.id === id) as Outside
-/** 캐시백 안내 문구의 바깥 주소는 확인된 정책브리핑 기사로 연다 */
-export const REBATE_URL = TIP_URL

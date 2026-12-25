@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { BomFrame } from '../shared'
 import { Btn, Callout, Empty, Icon, Sheet } from '../../ui'
 import { CONTRACT_LABEL } from '../../lib/home'
-import { CHECKS, checkedCount, type Check } from './contract'
+import { checkedCount, checksFor, type Check } from './contract'
 import { loadContract, saveContract } from './store'
 import { useMove } from './state'
 
@@ -22,17 +22,17 @@ function DetailSheet({ c, on, onToggle, onClose }: { c: Check; on: boolean; onTo
   )
 }
 
-function FieldMode({ checks, onToggle, onClose }: { checks: Record<string, boolean>; onToggle: (id: string) => void; onClose: () => void }) {
+function FieldMode({ list, checks, onToggle, onClose }: { list: Check[]; checks: Record<string, boolean>; onToggle: (id: string) => void; onClose: () => void }) {
   return (
     <Sheet title="현장 확인" onClose={onClose}>
-      {CHECKS.map((c) => (
-        <div key={c.id} className="big-row" onClick={() => onToggle(c.id)}>
-          <button type="button" className={`chk${checks[c.id] ? ' on' : ''}`} aria-label={c.title}>{checks[c.id] && <Icon name="check" />}</button>
-          <div className="tx">
-            <div className="t1">{c.title}</div>
-            <div className="t2">{c.short}</div>
-          </div>
-        </div>
+      {list.map((c) => (
+        <button key={c.id} type="button" role="checkbox" aria-checked={!!checks[c.id]} className="big-row" onClick={() => onToggle(c.id)}>
+          <span className={`chk${checks[c.id] ? ' on' : ''}`}>{checks[c.id] && <Icon name="check" />}</span>
+          <span className="tx">
+            <span className="t1">{c.title}</span>
+            <span className="t2">{c.short}</span>
+          </span>
+        </button>
       ))}
     </Sheet>
   )
@@ -43,28 +43,42 @@ export default function ContractPage() {
   const [detail, setDetail] = useState<Check | null>(null)
   const [field, setField] = useState(false)
   const checks = m.contract.checks
+  const list = checksFor(m.home.contract)
   const toggle = (id: string) => saveContract({ ...loadContract(), checks: { ...loadContract().checks, [id]: !loadContract().checks[id] } })
+  const about = [m.contracted ? (m.picked?.name ?? m.home.address) : '', m.home.contract ? CONTRACT_LABEL[m.home.contract] : '', `${checkedCount(checks, list)}/${list.length} 확인`].filter(Boolean)
   return (
-    <BomFrame bom="move" title="계약 확인" back="후보" backTo="/move/candidates">
+    <BomFrame bom="move" title="계약 확인" back="지금 단계" backTo="/move">
       <h1>
         <span>계약 전에</span>볼 것 확인
       </h1>
-      {!m.contracted ? (
-        <Empty line title="계약할 집 먼저 고르기" sub="후보 비교에서 이 집으로 계약을 누르면 열림" action={<Btn sm to="/move/candidates">후보 보기</Btn>} />
+      {!m.checkOpen ? (
+        <Empty
+          line
+          title="계약할 집 먼저 고르기"
+          sub={m.cands.length ? '후보를 눌러 이 집으로 계약을 고르면 열림' : '본 집을 후보에 담고 계약할 집을 고르면 열림'}
+          action={
+            <>
+              <div>{m.cands.length ? <Btn sm to="/move/candidates">후보 보기</Btn> : <Btn sm to="/move/price">가격 확인</Btn>}</div>
+              <p className="alt">다른 곳에서 고른 집이면 지금 단계에서 「단계 바꾸기」</p>
+            </>
+          }
+        />
       ) : (
         <>
-          <p className="note">{m.picked?.name ?? m.home.address}{m.home.contract ? ` · ${CONTRACT_LABEL[m.home.contract]}` : ''} · {checkedCount(checks)}/{CHECKS.length} 확인</p>
+          <p className="note">{about.join(' · ')}</p>
           <div className="tl">
-            {CHECKS.map((c) => (
-              <div key={c.id} className="tr hit" onClick={() => setDetail(c)}>
-                <button type="button" className={`chk${checks[c.id] ? ' on' : ''}`} aria-label={`${c.title} 확인`} onClick={(e) => { e.stopPropagation(); toggle(c.id) }}>
+            {list.map((c) => (
+              <div key={c.id} className="tr">
+                <button type="button" role="checkbox" aria-checked={!!checks[c.id]} className={`chk${checks[c.id] ? ' on' : ''}`} aria-label={`${c.title} 확인`} onClick={() => toggle(c.id)}>
                   {checks[c.id] && <Icon name="check" />}
                 </button>
-                <div className="tx">
-                  <div className="t1">{c.title}</div>
-                  <div className="t2">{c.short}</div>
-                </div>
-                <span className="go">›</span>
+                <button type="button" className="rb" onClick={() => setDetail(c)}>
+                  <span className="tx">
+                    <span className="t1">{c.title}</span>
+                    <span className="t2">{c.short}</span>
+                  </span>
+                  <span className="go" aria-hidden="true">›</span>
+                </button>
               </div>
             ))}
           </div>
@@ -80,7 +94,7 @@ export default function ContractPage() {
         </>
       )}
       {detail && <DetailSheet c={detail} on={!!checks[detail.id]} onToggle={() => toggle(detail.id)} onClose={() => setDetail(null)} />}
-      {field && <FieldMode checks={checks} onToggle={toggle} onClose={() => setField(false)} />}
+      {field && <FieldMode list={list} checks={checks} onToggle={toggle} onClose={() => setField(false)} />}
     </BomFrame>
   )
 }

@@ -17,12 +17,14 @@
 .lsr{padding:12px 14px 12px 16px}
 .lsr+.lsr{border-top:1px solid var(--line)}
 .lsr .top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
-.lsr .nm{font-size:16px;font-weight:700;line-height:1.3}
+.lsr .nm{font-size:16px;font-weight:700;line-height:1.3;color:inherit;text-decoration:none;flex:1;min-width:0;overflow-wrap:anywhere;padding:12px 0;margin:-12px 0}
 .lsr .val{font-size:15px;font-weight:600;text-align:right;flex:none;font-variant-numeric:tabular-nums}
 .lsr .val small{display:block;font-size:12px;font-weight:500;color:var(--mute);margin-top:2px}
-.lsr .bot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
-.lsr .spec{font-size:13px;color:var(--mute);line-height:1.35;min-width:0}
-.lsr .acts{display:flex;gap:6px;flex:none}
+.lsr .bot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px}
+.lsr .spec{font-size:13px;color:var(--mute);line-height:1.35;margin-top:2px;overflow-wrap:anywhere}
+.lsr .acts{display:flex;gap:8px;flex:none}
+.lsr .done{position:relative}
+.lsr .done::before{content:"";position:absolute;inset:-7px -3px}
 .lsr.fin .nm{color:var(--sub);font-weight:600}
 .lsr.fin .val{color:var(--sub)}
 .btn.pri.block.dis{opacity:.4}
@@ -41,3 +43,34 @@
 .swp .rm{position:absolute;right:0;top:0;bottom:0;width:72px;border:0;background:#d6453d;color:#fff;font:700 14px inherit;font-family:inherit;cursor:pointer}
 .swp .rm{visibility:hidden}
 .swp.open .rm{visibility:visible}
+
+/* 첫 화면 품목 칸 */
+.ds-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ds-cell{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:52px;padding:8px 10px 8px 14px;border-radius:14px;background:#fff;box-shadow:var(--sh-card);color:inherit;text-decoration:none}
+.ds-cell b{font-size:15px;font-weight:600;line-height:1.3;min-width:0;word-break:keep-all}
+.ds-cell .tag{padding:0 8px}
+@media (hover:hover){.ds-cell:hover{box-shadow:var(--sh-line)}}
+@media (max-width:359px){.ds-cell{padding:8px 8px 8px 11px}.ds-cell b{font-size:14px}.ds-cell .tag{padding:0 6px}}
+.ds-recent{margin-bottom:0}
+.ds-wrap{overflow-wrap:anywhere;word-break:keep-all}
+.hero.split .t,.hero.split .s{word-break:keep-all}
+.ds-add{margin-top:14px;display:flex;flex-direction:column;gap:10px}
+.ds-ok{width:32px;height:32px;border-radius:50%;background:var(--point-soft);color:var(--point-ink);display:grid;place-items:center;flex:none}
+.ds-ok .i{width:18px;height:18px}
+.ds-srclink{display:block;padding:12px 4px;font-size:13px;line-height:20px;color:var(--sub);text-underline-offset:3px;overflow-wrap:anywhere}
+.ds-end{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.hero.split .tx{flex:1;min-width:0}
+.hero.split .btn{flex:none}
+.ds-undo{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + var(--tab-b));width:min(358px,calc(100% - 32px));z-index:6;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 6px 4px 18px;border-radius:16px;background:var(--ink);color:#fff;font-size:14px;font-weight:600;box-shadow:var(--sh-float)}
+.ds-undo span{padding:8px 0;line-height:1.35}
+.ds-undo button{flex:none;height:44px;padding:0 14px;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+/* 시트 */
+.ds-name{font-size:17px;font-weight:700;margin-top:4px;overflow-wrap:anywhere}
+.ds-sel{width:100%;font:inherit;-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23666' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 16px center;padding-right:40px}
+.ds-err{font-size:13px;color:#c4271c;margin-top:6px}
+.ds-step{display:flex;align-items:center;gap:8px}
+.ds-step button{width:52px;height:52px;border-radius:50%;background:#fff;box-shadow:var(--sh-line);font-size:22px;line-height:1;flex:none;cursor:pointer}
+.ds-step button:disabled{opacity:.4;cursor:default}
+.ds-step input{width:72px;height:52px;border:0;border-radius:14px;background:#fff;box-shadow:var(--sh-line);text-align:center;font:inherit;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+.ds-step input:focus-visible{outline:0;box-shadow:0 0 0 1.5px var(--ink)}
+@media (max-width:359px){.hero.split{flex-direction:column;align-items:stretch}}

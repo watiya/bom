@@ -2,10 +2,11 @@
 import { navigate } from '../../router'
 import { Btn, Empty, Src } from '../../ui'
 import { BomFrame } from '../shared'
-import { kindCompare, kindSeries, monthCount, scaleBars, seasonOf, tierPos, usageNote } from './calc'
+import { fromFirst, kindCompare, monthCount, seasonOf, stackSeries, tierPos, usageNote, zeroBase } from './calc'
+import { Chart, type Col } from './Chart'
 import { OUTSIDE, TARIFF_META } from './data'
-import { INCLUDED_LABEL, KIND_LABEL, addMonths, billOf, monthLabel, monthsEndingAt, tierShown, won, type Kind } from './model'
-import { BarChart, Ext, MonthNav } from './parts'
+import { INCLUDED_LABEL, KIND_LABEL, activeKinds, addMonths, billOf, monthLabel, monthNum, tierShown, won, type Kind } from './model'
+import { Ext, More, MonthNav, baseWord } from './parts'
 import { useSheets } from './Sheets'
 import { setCutKind, useSave } from './store'
 
@@ -19,11 +20,13 @@ export function It({ kind }: { kind: Kind }) {
   const c = kindCompare(bills, kind, month)
   const base = c?.yoy ?? c?.prev ?? null
   const thin = monthCount(bills, kind) < 2
-  const rows = bills.filter((b) => b.kind === kind).slice(0, 12)
+  const rows = bills.filter((b) => b.kind === kind).sort((a, b) => (a.month < b.month ? 1 : -1))
+  const isOff = !activeKinds(setup).includes(kind)
   const un = usageNote(bills, kind, month)
-  const months = monthsEndingAt(month)
-  const series = kindSeries(bills, kind, month)
-  const bars = scaleBars(series, billOf(bills, kind, addMonths(month, -12))?.amount ?? null)
+  const cols: Col[] = fromFirst(stackSeries(bills, [kind], month)).map((s) => ({ month: s.month, total: s.count ? s.total : null, segs: [{ cls: s.month === month ? 'k-now' : 'k-past', v: s.total }] }))
+  const yoy = billOf(bills, kind, addMonths(month, -12))
+  const here = month === now ? '이번 달' : `${monthNum(month)}월`
+  const zero = zeroBase(bills, kind, month)
   const kwh = kind === 'elec' && cur?.usage !== undefined && tierShown(setup) ? cur.usage : null
   const stage = kwh !== null ? tierPos(kwh, seasonOf(month)).stage : 0
   const hasUsage = rows.some((b) => b.usage !== undefined)
@@ -31,8 +34,12 @@ export function It({ kind }: { kind: Kind }) {
 
   const concl = cur
     ? base
-      ? `${c?.yoy ? '작년 같은 달' : '지난달'}보다 ${base.pct}% ${base.dir === 'up' ? '높음' : base.dir === 'down' ? '낮음' : '같음'}`.replace(/ 0% 같음$/, ' 같음')
-      : '비교할 지난 기록 없음'
+      ? base.dir === 'same'
+        ? `${baseWord(c?.yoy ? 'yoy' : 'prev', month, now)}과 같음`
+        : `${baseWord(c?.yoy ? 'yoy' : 'prev', month, now)}보다 ${base.pct}% ${base.dir === 'up' ? '높음' : '낮음'}`
+      : zero
+        ? `${baseWord(zero, month, now)} 0원`
+        : '비교할 지난 기록 없음'
     : '금액 넣으면 비교 표시'
   const usageUnit = cur?.unit ?? ''
   const usageBase = un ? (un.basis === 'yoy' ? billOf(bills, kind, addMonths(month, -12)) : billOf(bills, kind, addMonths(month, -1))) : undefined
@@ -41,13 +48,28 @@ export function It({ kind }: { kind: Kind }) {
     <BomFrame bom="save" back="뒤로" title={KIND_LABEL[kind]} right={<MonthNav month={month} now={now} />}>
       <div className="sv">
         <h1 className="cl">
-          {month === now ? '이번 달' : `${month.slice(5).replace(/^0/, '')}월`} {cur ? won(cur.amount) : '빈 칸'}
+          {here} {cur ? won(cur.amount) : '빈 칸'}
           <span>{concl}</span>
         </h1>
         {!cur && (
-          <Btn sm onClick={() => sh.entry({ kind, month })}>
-            금액 넣기
-          </Btn>
+          <div className="sv-first">
+            <Btn kind="pri" block onClick={() => sh.entry({ kind, month })}>
+              금액 넣기
+            </Btn>
+          </div>
+        )}
+        {isOff && rows.length > 0 && (
+          <div className="tl sv-first">
+            <div className="tr wrap">
+              <div className="tx">
+                <div className="t1">항목 구성에서 빠져 있음</div>
+                <div className="t2">이번 달 합계와 흐름에 안 들어감</div>
+              </div>
+              <button type="button" className="act" onClick={() => sh.setup()}>
+                항목 구성
+              </button>
+            </div>
+          </div>
         )}
         {thin ? (
           <Empty
@@ -61,7 +83,20 @@ export function It({ kind }: { kind: Kind }) {
             }
           />
         ) : (
-          <BarChart months={months} bars={bars} topRight={won(bars.max)} />
+          <Chart
+            key={month}
+            cols={cols}
+            title="달별 금액"
+            now={month}
+            refAt={cur && yoy ? { month, v: yoy.amount } : null}
+            refWord={baseWord('yoy', month, now)}
+            read={(x) => (
+              <div className="rh">
+                <b>{monthLabel(x.month)}</b>
+                <b>{x.total === null ? '빈 달' : won(x.total)}</b>
+              </div>
+            )}
+          />
         )}
         {!thin && cur && un && usageBase && (
           <div className="tl pad">
@@ -69,13 +104,13 @@ export function It({ kind }: { kind: Kind }) {
               <div className="tx">
                 <div className="t1">{un.kind === 'similar-price' ? '사용량 비슷, 요금 단가 변동 가능' : un.kind === 'similar' ? '사용량 비슷' : `사용량 ${un.cmp.pct}% ${USAGE_WORD[un.kind]}`}</div>
                 <div className="t2">
-                  이번 달 {cur.usage?.toLocaleString('ko-KR')} {usageUnit} · {un.basis === 'yoy' ? '작년 같은 달' : '지난달'} {usageBase.usage?.toLocaleString('ko-KR')} {usageUnit}
+                  {here} {cur.usage?.toLocaleString('ko-KR')} {usageUnit} · {baseWord(un.basis, month, now)} {usageBase.usage?.toLocaleString('ko-KR')} {usageUnit}
                 </div>
               </div>
             </div>
           </div>
         )}
-        {cur && cur.usage === undefined && setup && kind !== 'mgmt' && (
+        {cur && cur.usage === undefined && kind !== 'mgmt' && (
           <a className="lr pad" style={{ background: '#fff', borderRadius: 16, boxShadow: 'var(--sh-card)' }} href="/save" onClick={(e) => (e.preventDefault(), edit(month))}>
             <div className="tx">
               <div className="t1">사용량 넣기</div>
@@ -89,7 +124,7 @@ export function It({ kind }: { kind: Kind }) {
             <div className="tr wrap">
               <div className="tx">
                 <div className="t1">
-                  이번 달 {kwh.toLocaleString('ko-KR')} kWh, {seasonOf(month) === 'summer' ? '하계' : '기타 계절'} {stage}단계
+                  {here} {kwh.toLocaleString('ko-KR')} kWh, {seasonOf(month) === 'summer' ? '하계' : '기타 계절'} {stage}단계
                 </div>
                 <div className="t2">한전 고지서를 따로 받는 집 기준</div>
               </div>
@@ -135,8 +170,9 @@ export function It({ kind }: { kind: Kind }) {
             </Ext>
           </div>
         )}
-        <div className="tl pad">
-          {rows.map((b) => (
+        {rows.length > 0 && <h2 className="sv-h2">넣은 기록</h2>}
+        {rows.length > 0 && <div className="tl">
+          <More list={rows} n={12} row={(b) => (
             <a key={b.id} className="lr" href="/save" onClick={(e) => (e.preventDefault(), edit(b.month))}>
               <div className="tx">
                 <div className="t1">{monthLabel(b.month)}</div>
@@ -145,25 +181,20 @@ export function It({ kind }: { kind: Kind }) {
               <span className="amt">{won(b.amount)}</span>
               <span className="go">›</span>
             </a>
-          ))}
-          {rows.length === 0 && (
-            <div className="tr">
-              <div className="tx">
-                <div className="t1">넣은 기록 없음</div>
-              </div>
-            </div>
-          )}
+          )} />
+        </div>}
+        <div className="pad">
+          <Btn
+            kind={cur ? 'pri' : undefined}
+            block
+            onClick={() => {
+              setCutKind(kind)
+              navigate('/save/cut')
+            }}
+          >
+            줄이는 법
+          </Btn>
         </div>
-        <Btn
-          kind="pri"
-          block
-          onClick={() => {
-            setCutKind(kind)
-            navigate('/save/cut')
-          }}
-        >
-          줄이는 법
-        </Btn>
         <Src>{kwh !== null ? `한전 요금표 시행일 ${TARIFF_META.effective} · 확인 ${TARIFF_META.checked}` : hasUsage ? '금액 · 사용량은 직접 넣은 값' : '금액은 직접 넣은 값 · 쓴 달 기준'}</Src>
       </div>
       {sh.node}

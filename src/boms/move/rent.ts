@@ -24,6 +24,30 @@ export function won(m: number | null | undefined): string {
   return m >= 1000 ? `${Math.round(m / 1000)}천` : `${Math.round(m)}만`
 }
 
+/** 사용자가 적은 금액은 반올림하지 않고 「1억 9,500만」 「5천」 꼴로 (won 은 통계용 어림값) */
+export function money(m: number): string {
+  const v = Math.round(m * 10) / 10
+  const e = Math.floor(v / 10000)
+  const r = Math.round((v - e * 10000) * 10) / 10
+  const rest = r === 0 ? '' : r % 1000 === 0 ? `${r / 1000}천` : `${r.toLocaleString('ko-KR')}만`
+  return e ? `${e.toLocaleString('ko-KR')}억${rest ? ` ${rest}` : ''}` : rest || '0만'
+}
+
+/** 금액 칸: 숫자만, 자릿수 한도까지 */
+export const cleanAmount = (v: string, max: number) => v.replace(/\..*$/, '').replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, max)
+/** 월세 칸: 52만 5천원(52.5)을 적을 수 있게 소수 한 자리까지 */
+export const cleanRent = (v: string) => cleanAmount(v, RENT_DIGITS) + (/\d.*?(\.\d?)/.exec(v)?.[1] ?? '')
+/** 보증금은 999억까지, 월세는 9,999만까지 (만원 단위) */
+export const DEP_DIGITS = 7
+export const RENT_DIGITS = 4
+/** 면적 칸: 정수 세 자리와 소수 두 자리까지 */
+export const cleanArea = (v: string) => v.replace(/[^\d.]/g, '').match(/^\d{0,3}(\.\d{0,2})?/)?.[0] ?? ''
+/** 저장된 글을 숫자로. 못 읽으면 0 */
+export const toNum = (v: string) => {
+  const n = Number(v.replace(/,/g, ''))
+  return Number.isFinite(n) && n >= 0 ? n : 0
+}
+
 export function median(a: number[]): number | null {
   if (!a.length) return null
   const s = [...a].sort((x, y) => x - y)

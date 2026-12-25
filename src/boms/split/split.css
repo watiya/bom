@@ -44,10 +44,9 @@ body[data-service=split] .lnk{background:#fff;border-radius:14px;box-shadow:var(
 body[data-service=split] .txt{background:#fff;border-radius:14px;box-shadow:var(--sh-line);padding:12px 14px;font-size:14px;line-height:1.55}
 body[data-service=split] .lead{font-size:13px;font-weight:600;color:var(--sub);margin:16px 0 8px}
 body[data-service=split] .big-n{font-size:34px;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
-body[data-service=split] .linkbtn{display:block;text-align:center;font-size:14px;font-weight:600;color:var(--sub);padding:14px 0 0}
+body[data-service=split] .linkbtn{display:block;width:100%;min-height:44px;margin-top:8px;border:0;background:none;text-align:center;font:inherit;font-size:14px;font-weight:600;color:var(--sub);cursor:pointer}
 body[data-service=split] .linkbtn.danger{color:#c4271c}
 body[data-service=split] .stack>*+*{margin-top:10px}
-body[data-service=split] .tr .t2{white-space:nowrap}
 body[data-service=split] .fxr{display:block;color:inherit;text-decoration:none}
 body[data-service=split] .nrow .inp.rt{flex:none}
 body[data-service=split] .mchip{display:inline-flex;align-items:center;gap:8px}
@@ -63,5 +62,30 @@ body[data-service=split] .lr input.nm{max-width:none;text-align:left;font-size:1
 body[data-service=split] .lr input.memo{max-width:none;text-align:left;font-size:13px;color:var(--mute)}
 body[data-service=split] .nrow input.inp.rt{width:84px;text-align:right}
 body[data-service=split] .nrow input.inp{height:48px}
-body[data-service=split] .dim{opacity:.45}
+body[data-service=split] .lr.off input.nm{color:var(--mute)}
 body[data-service=split] .opts.s{flex-wrap:wrap}
+body[data-service=split] .lnk.all{white-space:normal;word-break:break-all;max-height:120px;overflow-y:auto;user-select:all}
+body[data-service=split] .cut{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body[data-service=split] .pill:disabled{color:var(--mute);box-shadow:none;cursor:default}
+/* 지금 할 일 하나만 채운 알약 */
+body[data-service=split] .act.go-now{background:var(--point);border-color:var(--point);color:var(--point-on)}
+/* 보이는 크기는 그대로 두고 누르는 자리만 44 로 */
+body[data-service=split] .act,body[data-service=split] .mode .pill,body[data-service=split] .opts.s .pill,body[data-service=split] .chips .pill,body[data-service=split] .chiprow .pill,body[data-service=split] .mchip button,body[data-service=split] .round{position:relative}
+body[data-service=split] .act::after{content:'';position:absolute;inset:-9px -4px}
+body[data-service=split] .mode .pill::after{content:'';position:absolute;inset:-6px -3px}
+body[data-service=split] .opts.s .pill::after{content:'';position:absolute;inset:-4px -4px}
+body[data-service=split] .chips{padding-top:6px;padding-bottom:6px;margin-top:-6px;margin-bottom:-6px}
+body[data-service=split] .chips .pill::after{content:'';position:absolute;inset:-5px -3px}
+body[data-service=split] .chiprow .pill.sm::after{content:'';position:absolute;inset:-7px -3px}
+body[data-service=split] .mchip{gap:4px;padding:0 4px}
+body[data-service=split] .mchip button{width:24px;height:30px;padding:0}
+body[data-service=split] .mchip button::after{content:'';position:absolute;inset:-7px -8px -7px -4px}
+body[data-service=split] .round::after{content:'';position:absolute;inset:-4px}
+body[data-service=split] :is([role=button],[role=link],button,a):focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+body[data-service=split] :is(input.nm,input.memo):focus-visible{outline:0;box-shadow:0 1.5px 0 var(--ink)}
+body[data-service=split] .pick:focus-within{outline:2px solid var(--ink);outline-offset:-2px}
+body[data-service=split] .nb{white-space:nowrap}
+body[data-service=split] .hd.sub .hb{white-space:nowrap}
+@media (max-width:359px){body[data-service=split] .hd.sub{gap:4px;padding-inline:12px}body[data-service=split] .hd.sub .hb{padding-right:0}body[data-service=split] .hd.sub .ttl{gap:4px;font-size:16px}}
+/* 좁은 폭: 이름은 아랫줄에 있으니 얼굴을 빼고 금액을 다 보인다 */
+@media (max-width:359px){body[data-service=split] .ln .who,body[data-service=split] .ln .ar{display:none}}

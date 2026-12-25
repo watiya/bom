@@ -2,12 +2,12 @@
 import { navigate } from '../../router'
 import { Act, Btn, Hero, Src } from '../../ui'
 import { BomFrame } from '../shared'
-import { kindCompare, monthSummary, risers, totalDiffPrev } from './calc'
+import { hiddenBills, monthSummary, risers, totalDiffPrev } from './calc'
 import { tipsOf } from './data'
-import { CONTRACT_LABEL, KINDS, KIND_LABEL, activeKinds, addMonths, billOf, monthLabel, won, type Kind } from './model'
-import { CmpText, MonthNav, SubTabs, bomName, dotPoint, diffWord, goBom, isBomOn } from './parts'
+import { CONTRACT_LABEL, KINDS, KIND_LABEL, activeKinds, addMonths, billOf, monthLabel, monthNum, won, type Kind } from './model'
+import { CmpText, MonthNav, PastHint, SubTabs, baseWord, bomName, dotPoint, diffWord, goBom, isBomOn } from './parts'
 import { useSheets, type Sheets } from './Sheets'
-import { setCutKind, setViewMonth, useSave } from './store'
+import { setCutKind, useSave } from './store'
 
 /** 나누기 고정비에 짝(pair)이 이 항목이거나 이름이 같은 줄이 있나 */
 function splitHas(kind: Kind): boolean {
@@ -29,28 +29,22 @@ export function Mon() {
   const isNow = month === now
   const rise = risers(bills, kinds, month)[0]
   const diff = totalDiffPrev(bills, kinds, month)
-  const hasCmp = kinds.some((k) => {
-    const c = kindCompare(bills, k, month)
-    return c && (c.yoy || c.prev)
-  })
+  const hasPast = kinds.some((k) => [-1, -12].some((n) => billOf(bills, k, addMonths(month, n))))
+  const off = hiddenBills(bills, setup, month)
+  const prev = baseWord('prev', month, now)
   const splitKind = KINDS.find(splitHas)
 
   const heroSub =
-    sum.count < sum.of ? `넣은 항목만 합계 · 넣은 항목 ${sum.count}/${sum.of}` : `넣은 항목 ${sum.count}/${sum.of} · ${diff === null ? '비교할 지난 기록 없음' : diff === 0 ? '지난달과 같음' : `지난달보다 ${won(Math.abs(diff))} ${diffWord(diff)}`}`
+    sum.count < sum.of ? `넣은 항목만 합계 · 넣은 항목 ${sum.count}/${sum.of}` : `넣은 항목 ${sum.count}/${sum.of} · ${diff === null ? (hasPast ? `${prev} 빈 항목 있어 합계 비교 없음` : '비교할 지난 기록 없음') : diff === 0 ? `${prev}과 같음` : `${prev}보다 ${won(Math.abs(diff))} ${diffWord(diff)}`}`
   const contractText = kinds.includes('elec') ? `, 전기 계약 ${CONTRACT_LABEL[setup.contract]}` : ''
 
   return (
     <BomFrame bom="save" right={<MonthNav month={month} now={now} />}>
       <div className="sv">
         <SubTabs on={0} />
-        {!isNow && (
-          <div className="hint">
-            <span>지난 달 보는 중</span>
-            <Act onClick={() => setViewMonth(null)}>이번 달로</Act>
-          </div>
-        )}
+        <PastHint month={month} now={now} what="보는 중" />
         {sum.count === 0 ? (
-          <Hero kicker={monthLabel(month)} title={isNow ? '이번 달 금액 넣기' : `${month.slice(5).replace(/^0/, '')}월 금액 넣기`} sub="고지서 온 달 아님, 쓴 달 기준" action={<Btn onClick={() => sh.entry({ month })}>금액 넣기</Btn>} />
+          <Hero kicker={monthLabel(month)} title={isNow ? '이번 달 금액 넣기' : `${monthNum(month)}월 금액 넣기`} sub="고지서 온 달 아님, 쓴 달 기준" action={<Btn onClick={() => sh.entry({ month })}>금액 넣기</Btn>} />
         ) : (
           <Hero kicker={`${monthLabel(month)} 합계`} title={won(sum.total)} sub={heroSub} />
         )}
@@ -61,7 +55,7 @@ export function Mon() {
                 <i className="dot" style={dotPoint} />
                 <div className="tx">
                   <div className="t1">
-                    {KIND_LABEL[rise.kind]} {rise.basis === 'yoy' ? '작년 같은 달보다' : '지난달보다'} {rise.pct}% 높음
+                    {KIND_LABEL[rise.kind]} {baseWord(rise.basis, month, now)}보다 {rise.pct}% 높음
                   </div>
                   <div className="t2">기준 넘게 오른 항목</div>
                 </div>
@@ -80,14 +74,15 @@ export function Mon() {
         <div className="tl pad">
           {kinds.map((k) => {
             const b = billOf(bills, k, month)
-            const c = kindCompare(bills, k, month)
             const tried = tipsOf(k).find((t) => st.tried[t.id] === addMonths(month, -1))
             return b ? (
               <a key={k} className="tr nav" href={`/save/${k}`} onClick={(e) => (e.preventDefault(), navigate(`/save/${k}`))}>
                 <div className="tx">
                   <div className="t1">{KIND_LABEL[k]}</div>
-                  <div className="t2">{c && (c.yoy || c.prev) ? <CmpText c={c} /> : '비교 표시 없음'}</div>
-                  {tried && <div className="t2">지난달 해 봄: {tried.title}</div>}
+                  <div className="t2">
+                    <CmpText bills={bills} kind={k} month={month} now={now} />
+                  </div>
+                  {tried && <div className="t2">{prev} 해 봄: {tried.title}</div>}
                 </div>
                 <span className="amt">{won(b.amount)}</span>
                 <span className="go">›</span>
@@ -103,15 +98,27 @@ export function Mon() {
             )
           })}
         </div>
-        {sum.count > 0 && sum.count < sum.of && (
-          <>
-            <Btn kind="pri" block onClick={() => sh.entry({ month })}>
-              금액 넣기
-            </Btn>
-            <p className="note tight">다음 빈 항목부터 차례로, 빈 칸은 건너뛰기</p>
-          </>
+        {off.length > 0 && (
+          <div className="tl pad">
+            <div className="tr wrap">
+              <div className="tx">
+                <div className="t1">
+                  {off.map((b) => `${KIND_LABEL[b.kind]} ${won(b.amount)}`).join(', ')}
+                </div>
+                <div className="t2">항목 구성에서 빠져 합계에 없음</div>
+              </div>
+              <Act onClick={() => sh.setup()}>항목 구성</Act>
+            </div>
+          </div>
         )}
-        {sum.count > 0 && !hasCmp && (
+        {sum.count > 0 && sum.of - sum.count > 1 && (
+          <div className="pad">
+            <Btn kind="pri" block onClick={() => sh.entry({ month })}>
+              빈 항목 차례로 넣기
+            </Btn>
+          </div>
+        )}
+        {sum.count > 0 && !hasPast && (
           <div className="tl pad">
             <a className="tr nav" href="/save" onClick={(e) => (e.preventDefault(), sh.past())}>
               <div className="tx">
@@ -122,7 +129,7 @@ export function Mon() {
           </div>
         )}
         {splitKind && (
-          <a className="lr pad" style={{ background: '#fff', borderRadius: 16, boxShadow: 'var(--sh-card)' }} href="/split/fixed" onClick={(e) => (e.preventDefault(), goBom('split', '/split/fixed'))}>
+          <a className="lr pad" style={{ background: '#fff', borderRadius: 16, boxShadow: 'var(--sh-card)' }} href="/split/fix" onClick={(e) => (e.preventDefault(), goBom('split', '/split/fix'))}>
             <div className="tx">
               <div className="t1">{bomName('split')} 고정비로</div>
               <div className="t2">{KIND_LABEL[splitKind]} 이번 달 금액 넣기</div>
