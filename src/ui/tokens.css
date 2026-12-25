@@ -15,13 +15,14 @@
   --c-ds:#f0782a;--ink-ds:#a24c15;--soft-ds:#fef1e8;--on-ds:#171717;
   --c-sv:#2fa8e0;--ink-sv:#1d6a92;--soft-sv:#e8f5fc;--on-sv:#171717;
   --c-sl:#ec5f9e;--ink-sl:#ab4073;--soft-sl:#fdeef4;--on-sl:#fff;
+  --fill-fx:#0b845b; /* 고장 단추 · 강조 카드 채움. 흰 글자 대비 4.7 (점 · 메인은 --c-fx 그대로) */
   --fill-sl:#cf3a7c; /* 나누기 단추 · 강조 카드 채움. 흰 글자 대비 4.6 (점 · 메인은 --c-sl 그대로) */
 
   /* 메인(봄 밖) 기본 = 잉크 */
   --point:var(--ink);--point-ink:var(--ink);--point-soft:var(--n100);--point-on:#fff;
 }
 body[data-service=move]{--point:var(--c-mv);--point-ink:var(--ink-mv);--point-soft:var(--soft-mv);--point-on:var(--on-mv)}
-body[data-service=fix]{--point:var(--c-fx);--point-ink:var(--ink-fx);--point-soft:var(--soft-fx);--point-on:var(--on-fx)}
+body[data-service=fix]{--point:var(--fill-fx);--point-ink:var(--ink-fx);--point-soft:var(--soft-fx);--point-on:var(--on-fx)}
 body[data-service=shop]{--point:var(--c-sp);--point-ink:var(--ink-sp);--point-soft:var(--soft-sp);--point-on:var(--on-sp)}
 body[data-service=care]{--point:var(--c-cr);--point-ink:var(--ink-cr);--point-soft:var(--soft-cr);--point-on:var(--on-cr)}
 body[data-service=discard]{--point:var(--c-ds);--point-ink:var(--ink-ds);--point-soft:var(--soft-ds);--point-on:var(--on-ds)}

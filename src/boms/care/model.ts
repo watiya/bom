@@ -304,5 +304,5 @@ export function counts(rows: CareRow[]): { late: number; upcoming: number } {
 
 /** 오늘 줄에 올릴 것: 늦은 일 전부, 아니면 미리 볼 때(lead) 안에 든 일. 처리한 줄은 뺀다 */
 export function todayRows(rows: CareRow[]): CareRow[] {
-  return rows.filter((r) => !r.done && r.days <= Math.min(r.lead, 7))
+  return rows.filter((r) => !r.done && r.days <= r.lead)
 }

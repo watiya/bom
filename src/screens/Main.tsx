@@ -172,6 +172,7 @@ export function Main() {
               ['늦음', groups.late],
               ['오늘', groups.today],
               ['이번 주', groups.week],
+              ['다음 주', groups.next],
             ] as const
           ).map(
             ([label, list]) =>

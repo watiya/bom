@@ -149,6 +149,8 @@ describe('줄 만들기', () => {
     const lead7far = it_({ id: 'c', lead: 7, last: '2026-06-20' }) // 12-20, 10일 뒤
     const rows = buildRows([lead0, lead7, lead7far, late], { expiry: '', contract: null }, today, tag)
     expect(todayRows(rows).map((r) => r.itemId)).toEqual(['w', 'b'])
+    const lead14 = it_({ id: 'd', lead: 14, last: '2026-06-20' }) // 12-20, 10일 뒤
+    expect(todayRows(buildRows([lead14], { expiry: '', contract: null }, today, tag)).map((r) => r.itemId)).toEqual(['d'])
   })
   it('만기 줄은 우리 집 이름표로 섞임', () => {
     const rows = buildRows([], { expiry: '2027-06-10', contract: 'jeonse' }, today, tag)

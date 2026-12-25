@@ -50,6 +50,7 @@ const mod: BomModule = {
         bom: 'care',
         title: r.title,
         due: r.days,
+        ahead: r.lead,
         onDone: rcv ? () => careActions.received(r.key) : () => navigate(`/care?done=${r.key}`),
       }
     })

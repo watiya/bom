@@ -9,6 +9,10 @@ describe('today', () => {
   it('켠 봄 것만, 7일 안만', () => {
     expect(collectToday(items, ['care', 'fix', 'discard', 'split']).map((i) => i.key)).toEqual(['b', 'c', 'a'])
   })
+  it('미리 볼 때를 2주로 고른 일은 14일부터, 15일은 빠짐', () => {
+    const far = [{ ...it_('x', 'care', 14), ahead: 14 }, { ...it_('y', 'care', 15), ahead: 14 }, it_('z', 'care', 8)]
+    expect(collectToday(far, ['care']).map((i) => i.key)).toEqual(['x'])
+  })
   it('늦은 것부터, 같으면 들어온 순서', () => {
     expect(sortToday(items).map((i) => i.key)).toEqual(['b', 'e', 'c', 'a', 'd'])
   })
@@ -20,6 +24,6 @@ describe('today', () => {
   })
   it('묶음', () => {
     const g = groupToday(sortToday(items))
-    expect([g.late.length, g.today.length, g.week.length]).toEqual([2, 1, 2])
+    expect([g.late.length, g.today.length, g.week.length, g.next.length]).toEqual([2, 1, 1, 1])
   })
 })
