@@ -6,7 +6,7 @@ import { Act, Btn, Empty, Hero, Icon, Opts, Pills, Search, Src } from '../../ui'
 import { BomFrame } from '../shared'
 import { todayStr } from '../../lib/services'
 import { useStoreVersion } from '../../lib/store'
-import { areaKey, dayLookup, hasDayTables, hasFeeTables, regionUrl, rowsFor, sidoShort, type Area, type FeeRow, type FeeTable } from './adapter'
+import { areaKey, dayLookup, hasDayTables, hasFeeTables, largeUrl, regionUrl, rowsFor, sidoShort, type Area, type FeeRow, type FeeTable } from './adapter'
 import { GROUPS, ITEMS, MAP_URL, ROAD_ORDER, ROAD_TAG, dicSearch, itemById, ownItem, primaryRoad, tableItem, type Group, type Item, type Road, type RoadKind } from './data'
 import { MARK_LABEL, NAME_MAX, actsFor, areaLabel, changedFrom, dueDays, dueText, exactHit, isFinished, isUnsure, itemNames, leftText, lineNames, listText, matchedAlias, restoreLines, searchItems, searchTable, won, type ActKey, type Line, type LineValue, type Summary } from './logic'
 import { DsSheet, type SheetState } from './sheets'
@@ -77,7 +77,22 @@ function itemOf(id: string): Item | null {
 }
 const itemTo = (id: string) => `/discard/item/${enc(id)}`
 
-/** 구청 안내로 가는 단 하나의 줄: 수수료 · 신고 · 요일은 구마다 달라 누리집 지역별 안내로 보낸다 */
+/** 대형폐기물 안내 줄: 공식 쪽을 아는 구는 그리로 바로, 모르면 누리집 지역별 안내로 보낸다 */
+const LargeRow = ({ area, sub }: { area: Area | null; sub: string }) => {
+  const url = largeUrl(area)
+  if (!area || !url) return <RegionRow area={area} sub={sub} />
+  return (
+    <Out href={url}>
+      <div className="tx">
+        <div className="t1">{area.sigungu} 대형폐기물 안내</div>
+        <div className="t2">{sub}. {area.sigungu} 공식 안내로 이동</div>
+      </div>
+      <span className="go">›</span>
+    </Out>
+  )
+}
+
+/** 누리집 지역별 안내 줄: 배출 요일처럼 대형폐기물 말고도 볼 때, 공식 쪽을 모를 때 */
 const RegionRow = ({ area, sub }: { area: Area | null; sub: string }) => (
   <Out href={regionUrl(area)}>
     <div className="tx">
@@ -280,7 +295,7 @@ function LargeBlock({ item, area, table, open }: { item: Item; area: Area | null
           <Btn kind="pri" sm onClick={() => open({ t: 'area' })}>고르기</Btn>
         </div>
       )}
-      <RegionRow area={area} sub={st === 'ok' ? '신고 방법' : '수수료와 신고 방법'} />
+      <LargeRow area={area} sub={st === 'ok' ? '신고 방법' : '수수료와 신고 방법'} />
     </div>
   )
 }
@@ -354,7 +369,7 @@ function ItemCard({ params }: { params: Record<string, string> }) {
                   <div className="tx"><div className="t1">누리집에서 찾기</div><div className="t2">분리배출 누리집 품목사전에서 이 이름 검색</div></div>
                   <span className="go">›</span>
                 </Out>
-                <RegionRow area={area} sub="대형폐기물 수수료와 신고 방법" />
+                <LargeRow area={area} sub="수수료와 신고 방법" />
               </div>
             )}
             {near.length > 0 && (
@@ -415,7 +430,14 @@ function Neighborhood() {
           <>
             <Sec t="버리는 곳 · 신고" />
             <div className="tl">
-              <RegionRow area={area} sub={day.status === 'ok' ? '대형폐기물 신고 방법' : '배출 요일, 대형폐기물 수수료와 신고 방법'} />
+              {largeUrl(area) ? (
+                <>
+                  <LargeRow area={area} sub="수수료와 신고 방법" />
+                  {day.status !== 'ok' && <RegionRow area={area} sub="배출 요일과 분리배출" />}
+                </>
+              ) : (
+                <RegionRow area={area} sub={day.status === 'ok' ? '대형폐기물 신고 방법' : '배출 요일, 대형폐기물 수수료와 신고 방법'} />
+              )}
               {loadTable() && (
                 <Link to="/discard/table" className="lr">
                   <div className="tx"><div className="t1">우리 구 대형폐기물 표 보기</div></div>
@@ -514,7 +536,7 @@ function TableScreen() {
         if (lk.status === 'nodata' || !table)
           return (
             <>
-              <Empty title={`${areaLabel(area)} 수수료 표 연결 전`} sub="분리배출 누리집에서 수수료와 신고 방법 확인" action={<a className="btn pri" href={regionUrl(area)} target="_blank" rel="noopener noreferrer">{area.sigungu} 안내 찾기</a>} />
+              <Empty title={`${areaLabel(area)} 수수료 표 연결 전`} sub={largeUrl(area) ? '공식 안내에서 수수료와 신고 방법 확인' : '분리배출 누리집에서 수수료와 신고 방법 확인'} action={<a className="btn pri" href={largeUrl(area) ?? regionUrl(area)} target="_blank" rel="noopener noreferrer">{area.sigungu} {largeUrl(area) ? '대형폐기물 안내' : '안내 찾기'}</a>} />
             </>
           )
         return (
@@ -740,7 +762,7 @@ function ListScreen() {
                   </div>
                   {label === '대형폐기물' && !allDone && (
                     <div className="tl" style={{ marginTop: 8 }}>
-                      <RegionRow area={area} sub={has('nodata') || has('noarea') ? '수수료와 신고 방법' : '신고 방법'} />
+                      <LargeRow area={area} sub={has('nodata') || has('noarea') ? '수수료와 신고 방법' : '신고 방법'} />
                     </div>
                   )}
                 </div>

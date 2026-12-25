@@ -3,6 +3,7 @@
 // 표를 받으면 tables.ts 에 채우기만 하면 되고 화면 쪽은 그대로다.
 import { DAY_TABLES, FEE_TABLES } from './tables'
 import { REGION_URL } from './data'
+import { LARGE_URLS } from './links'
 
 export interface Area {
   sido: string
@@ -42,6 +43,7 @@ export type Lookup<T> = { status: 'ok'; data: T } | { status: 'nodata' }
 const SIDO: Record<string, string> = {
   서울특별시: '서울', 부산광역시: '부산', 대구광역시: '대구', 인천광역시: '인천', 광주광역시: '광주', 대전광역시: '대전', 울산광역시: '울산', 세종특별자치시: '세종',
   경기도: '경기', 강원도: '강원', 강원특별자치도: '강원', 충청북도: '충북', 충청남도: '충남', 전라북도: '전북', 전북특별자치도: '전북', 전라남도: '전남', 경상북도: '경북', 경상남도: '경남', 제주특별자치도: '제주', 제주도: '제주',
+  전남광주통합특별시: '전남광주',
 }
 
 /** 「서울특별시」 · 「서울시」 · 「서울」 이 같은 키가 되게 줄인다 */
@@ -51,16 +53,33 @@ export function sidoShort(s: string): string {
   return t.replace(/시$/, '')
 }
 
+/** 자료를 찾을 때 쓰는 시도. 합쳐진 「전남광주」는 구면 광주, 시 · 군이면 전남으로 본다 */
+export function sidoOf(a: Pick<Area, 'sido' | 'sigungu'>): string {
+  const s = sidoShort(a.sido)
+  return s === '전남광주' ? (/구$/.test(a.sigungu.trim()) ? '광주' : '전남') : s
+}
+
 // 지역별 안내 쪽의 시도 자리 표시(id). 2026-12-25 에 연 쪽에서 옮김
 export const SIDO_LIST = ['서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종', '경기', '강원', '충북', '충남', '전북', '전남', '경북', '경남', '제주']
 /** 구청 안내로 가는 길: 누리집 지역별 안내. 동네를 알면 그 시도 자리로 바로 내려간다 */
-export function regionUrl(area: Pick<Area, 'sido'> | null): string {
-  const i = area ? SIDO_LIST.indexOf(sidoShort(area.sido)) : -1
+export function regionUrl(area: Pick<Area, 'sido' | 'sigungu'> | null): string {
+  const s = area ? sidoOf(area) : ''
+  // 전남은 광주와 한 자리(city05)에 있고 city14 는 비어 있다
+  const i = SIDO_LIST.indexOf(s === '전남' ? '광주' : s)
   return i < 0 ? REGION_URL : `${REGION_URL}#city${String(i + 1).padStart(2, '0')}`
 }
 
 /** 표를 찾는 키: 줄인 시도 + 공백 뺀 시군구 */
-export const areaKey = (a: Pick<Area, 'sido' | 'sigungu'>): string => `${sidoShort(a.sido)}|${a.sigungu.replace(/\s+/g, '')}`
+export const areaKey = (a: Pick<Area, 'sido' | 'sigungu'>): string => `${sidoOf(a)}|${a.sigungu.replace(/\s+/g, '')}`
+
+/** 이름이 바뀐 구. 둘로 나뉜 인천 중구 · 서구는 어느 쪽인지 알 수 없어 넣지 않는다 */
+const RENAMED: Record<string, string> = { '인천|동구': '인천|제물포구' }
+/** 우리 구 공식 대형폐기물 안내. 모르면 null (화면은 누리집 지역별 안내로 보낸다) */
+export function largeUrl(area: Pick<Area, 'sido' | 'sigungu'> | null): string | null {
+  if (!area) return null
+  const k = areaKey(area)
+  return LARGE_URLS[RENAMED[k] ?? k] ?? null
+}
 
 export function feeLookup(area: Area | null, tables: Record<string, FeeTable> = FEE_TABLES): Lookup<FeeTable> {
   const t = area ? tables[areaKey(area)] : undefined

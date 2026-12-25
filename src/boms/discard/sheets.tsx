@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Btn, Field, Input, Opts, Sheet, Src, Act, useChanged } from '../../ui'
 import { todayStr } from '../../lib/services'
 import { loadHome } from '../../lib/home'
-import { SIDO_LIST, areaKey, dayLookup, feeLookup, hasFeeTables, rowsFor, sidoShort } from './adapter'
+import { SIDO_LIST, areaKey, dayLookup, feeLookup, hasFeeTables, rowsFor, sidoOf } from './adapter'
 import { FREE_BIG, FREE_PHONE, FREE_SMALL, FREE_SMALL_NOTE, FREE_SRC, FREE_TEL, FREE_URL, type RoadKind } from './data'
 import { NAME_MAX, QTY_MAX, addLine, areaFromInput, areaLabel, clampQty, itemRoads, newLine, won, type Line } from './logic'
 import { currentArea, currentDue, homeArea, loadDue, loadLines, loadStoredArea, newId, saveArea, saveDue, saveLines, updateLine } from './store'
@@ -32,7 +32,7 @@ function AreaSheet({ zoneFirst, onClose }: { zoneFirst?: boolean; onClose: () =>
   const cur = currentArea()
   const home = homeArea()
   const [mode, setMode] = useState<'sgg' | 'zone'>(zoneFirst && cur ? 'zone' : 'sgg')
-  const [sido, setSido] = useState(() => (cur && SIDO_LIST.includes(sidoShort(cur.sido)) ? sidoShort(cur.sido) : ''))
+  const [sido, setSido] = useState(() => (cur && SIDO_LIST.includes(sidoOf(cur)) ? sidoOf(cur) : ''))
   const [sgg, setSgg] = useState(cur?.sigungu ?? '')
   const [zone, setZone] = useState(cur?.zone ?? '')
   const typed = areaFromInput(sido, sgg)

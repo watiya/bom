@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { areaKey, dayLookup, feeLookup, regionUrl, rowsFor, sidoShort, tableOnlyNames, type DayTable, type FeeTable } from './adapter'
+import { areaKey, dayLookup, feeLookup, largeUrl, regionUrl, rowsFor, sidoShort, tableOnlyNames, type DayTable, type FeeTable } from './adapter'
+import { LARGE_URLS } from './links'
 import { ITEMS, itemById, ownItem, primaryRoad } from './data'
 import {
   areaFromInput, clampQty, dueText, exactHit, itemRoads, leftText, matchedAlias, restoreLines,
@@ -131,10 +132,10 @@ describe('합계', () => {
     expect(s).toEqual({ count: 6, total: 12000, hasTotal: true, unknown: 1, free: 2 })
     expect(sumText(s)).toBe('12,000원')
   })
-  it('값 아는 줄이 없으면 값 모름', () => {
+  it('값 아는 줄이 없으면 확인 필요', () => {
     const s = summarize([mk()], [lineValue(mk(), null, null)])
     expect(s.hasTotal).toBe(false)
-    expect(sumText(s)).toBe('값 모름')
+    expect(sumText(s)).toBe('확인 필요')
   })
   it('금액 글', () => {
     expect(won(0)).toBe('0원')
@@ -202,12 +203,20 @@ describe('글로 복사', () => {
     const lines = [mk({ spec: '1인용', qty: 2 }), mk({ id: 'b', road: 'free', name: '세탁기', itemId: 'washer' })]
     const vals = lines.map((l) => lineValue(l, AREA, TABLE))
     const t = listText(lines, vals, summarize(lines, vals), TABLE.asOf)
-    expect(t).toBe('소파 · 1인용 · 2개 · 12,000원\n세탁기 · 1개 · 무료\n합계 12,000원 (운반비 별도)\n기준일 2026-12-01')
+    expect(t).toBe('소파 · 1인용 · 2개 · 12,000원\n세탁기 · 1개 · 무료\n수수료 합계 12,000원 (운반비 별도)\n기준일 2026-12-01')
   })
-  it('값 모르는 줄은 값 모름, 기준일 없으면 생략', () => {
+  it('값 모르는 줄은 수수료 확인 필요, 기준일 없으면 생략', () => {
     const lines = [mk()]
     const vals = [lineValue(lines[0], null, null)]
-    expect(listText(lines, vals, summarize(lines, vals))).toBe('소파 · 1개 · 값 모름\n합계 값 모름 (운반비 별도)')
+    expect(listText(lines, vals, summarize(lines, vals))).toBe('소파 · 1개 · 수수료 확인 필요\n수수료 합계 확인 필요 (운반비 별도)')
+  })
+  it('일부만 알면 뺀 개수를, 낼 것이 없으면 합계 줄을 빼고', () => {
+    const some = [mk({ spec: '1인용' }), mk({ id: 'b', itemId: 'desk', name: '책상' })]
+    const sv = some.map((l) => lineValue(l, AREA, TABLE))
+    expect(listText(some, sv, summarize(some, sv))).toContain('수수료 합계 6,000원 (운반비 별도, 확인 필요 1개 제외)')
+    const free = [mk({ road: 'free', name: '세탁기', itemId: 'washer' })]
+    const fv = free.map((l) => lineValue(l, AREA, TABLE))
+    expect(listText(free, fv, summarize(free, fv))).toBe('세탁기 · 1개 · 무료')
   })
 })
 
@@ -282,9 +291,28 @@ describe('동네 고르기 · 구청 안내', () => {
     expect(areaFromInput('세종', '')).toEqual({ sido: '세종', sigungu: '세종시' })
   })
   it('시도를 알면 그 자리로', () => {
-    expect(regionUrl({ sido: '서울특별시' })).toMatch(/#city01$/)
-    expect(regionUrl({ sido: '제주' })).toMatch(/#city17$/)
+    expect(regionUrl({ sido: '서울특별시', sigungu: '강남구' })).toMatch(/#city01$/)
+    expect(regionUrl({ sido: '제주', sigungu: '제주시' })).toMatch(/#city17$/)
+    for (const a of [{ sido: '전남', sigungu: '담양군' }, { sido: '광주광역시', sigungu: '북구' }, { sido: '전남광주통합특별시', sigungu: '여수시' }]) expect(regionUrl(a)).toMatch(/#city05$/)
     expect(regionUrl(null)).not.toContain('#')
+  })
+  it('공식 대형폐기물 안내는 옛 이름 · 새 이름 모두 같은 곳', () => {
+    const url = (sido: string, sigungu: string) => largeUrl({ sido, sigungu })
+    expect(url('서울특별시', '강남구')).toMatch(/gangnam/)
+    expect(url('전남광주통합특별시', '북구')).toBe(url('광주광역시', '북구'))
+    expect(url('전남광주통합특별시', '여수시')).toBe(url('전라남도', '여수시'))
+    expect(url('전남광주통합특별시', '북구')).toBeTruthy()
+    expect(url('인천', '동구')).toBe(url('인천', '제물포구'))
+    // 이름만 같은 다른 시도의 구와 섞이지 않는다
+    expect(new Set(['서울', '부산', '대구', '대전', '울산'].map((s) => url(s, '중구'))).size).toBe(5)
+    expect([url('인천', '서구'), url('전남', '담양군'), url('서울', '없는구'), largeUrl(null)]).toEqual([null, null, null, null])
+  })
+  it('안내 표는 https 주소와 시도|시군구 키', () => {
+    for (const [k, u] of Object.entries(LARGE_URLS)) {
+      expect(k).toMatch(/^[가-힣]{2}\|[가-힣]+(시|군|구)$/)
+      expect(new URL(u).protocol, k).toBe('https:')
+      expect(u).not.toMatch(/jsessionid|\s/i)
+    }
   })
   it('기한 글', () => {
     expect([dueText(5, true), dueText(0, true), dueText(-2, false)]).toEqual(['이사 D-5', '이사 오늘', '기한 2일 지남'])

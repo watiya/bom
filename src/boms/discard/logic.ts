@@ -203,7 +203,7 @@ export function summarize(lines: Line[], vals: LineValue[]): Summary {
 }
 
 export const won = (n: number): string => `${n.toLocaleString('ko-KR')}원`
-export const sumText = (s: Summary): string => (s.hasTotal ? won(s.total) : '값 모름')
+export const sumText = (s: Summary): string => (s.hasTotal ? won(s.total) : '확인 필요')
 
 export const QTY_MAX = 99
 /** 개수 칸 글자를 1~99 정수로 */
@@ -293,11 +293,13 @@ export const dueText = (d: number, follow: boolean): string => {
 export function listText(lines: Line[], vals: LineValue[], sum: Summary, asOf?: string): string {
   const rows = lines.map((l, i) => {
     const v = vals[i]
-    const val = v.kind === 'free' ? '무료' : v.kind === 'amount' ? won(v.total) : v.kind === 'tag' ? v.tag : '값 모름'
+    const val = v.kind === 'free' ? '무료' : v.kind === 'amount' ? won(v.total) : v.kind === 'tag' ? v.tag : '수수료 확인 필요'
     const spec = v.kind === 'amount' ? v.spec : l.spec
     return [l.name, spec, `${l.qty}개`, val].filter(Boolean).join(' · ')
   })
-  const foot = [`합계 ${sumText(sum)} (운반비 별도)`, asOf ? `기준일 ${asOf}` : ''].filter(Boolean)
+  const skip = sum.hasTotal && sum.unknown > 0 ? `, 확인 필요 ${sum.unknown}개 제외` : ''
+  const total = sum.hasTotal || sum.unknown > 0 ? `수수료 합계 ${sumText(sum)} (운반비 별도${skip})` : ''
+  const foot = [total, asOf ? `기준일 ${asOf}` : ''].filter(Boolean)
   return [...rows, ...foot].join('\n')
 }
 
