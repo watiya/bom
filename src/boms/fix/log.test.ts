@@ -33,8 +33,11 @@ test('올해 합계와 건수: 연말 · 연초 경계', () => {
   l = addEntry(l, { ...base, date: '2026-12-31', cost: 120000 }, 'b')
   l = addEntry(l, { ...base, date: '2025-12-31', cost: 999999 }, 'c')
   l = addEntry(l, { ...base, date: '2027-01-01', cost: 1 }, 'd')
-  expect(yearSummary(l, 2026)).toEqual({ total: 170000, count: 2 })
-  expect(yearSummary([], 2026)).toEqual({ total: 0, count: 0 })
+  expect(yearSummary(l, 2026)).toEqual({ me: 170000, landlord: 0, split: 0, count: 2 })
+  expect(yearSummary([], 2026)).toEqual({ me: 0, landlord: 0, split: 0, count: 0 })
+  l = addEntry(l, { ...base, date: '2026-05-01', cost: 45000, payer: 'landlord' }, 'e')
+  l = addEntry(l, { ...base, date: '2026-05-02', cost: 30000, payer: 'split' }, 'f')
+  expect(yearSummary(l, 2026)).toEqual({ me: 170000, landlord: 45000, split: 30000, count: 4 })
 })
 
 test('저장과 불러오기, 깨진 값은 빈 목록', () => {

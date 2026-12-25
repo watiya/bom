@@ -83,6 +83,11 @@ export function useDone(): DoneMap {
 /** 「이 집으로 계약」 뒤 우리 집을 저장했을 때. was 는 저장 전 우리 집: 이사일이 이미 지났으면 새 이사라 처리한 일도 새로 센다 */
 export function finishContract(id: string, was: HomeData) {
   if (was.moveDate && was.moveDate < todayStr()) saveDone({})
+  else if (loadContract().candidateId !== id) {
+    // 다른 집으로 다시 계약하면 전월세 신고도 새로 해야 한다
+    const { report: _, ...rest } = loadDone()
+    saveDone(rest)
+  }
   saveContract(signContract(loadContract(), id, todayStr()))
 }
 /** 계약 취소: 집 찾기로 돌아감. 우리 집 값과 후보는 그대로 */

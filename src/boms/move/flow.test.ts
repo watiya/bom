@@ -3,7 +3,7 @@ import { EMPTY_HOME } from '../../lib/home'
 import { contractDraft, EMPTY_CONTRACT, normalizeCandidates, signContract, toggleCompare } from './candidates'
 import { checkedCount, CHECKS, checksFor } from './contract'
 import { cleanAmount, cleanArea, cleanRent, DEP_DIGITS, money, toNum } from './rent'
-import { byDue, itemsFor, weekTitle } from './tasks'
+import { byDue, itemsFor, dueText, weekTitle } from './tasks'
 
 describe('적은 금액', () => {
   it('반올림하지 않고 보여 줌', () => {
@@ -56,11 +56,25 @@ describe('자가와 세입자의 차이', () => {
   it('자가면 확정일자 · 특약 · 보증보험 · 선순위 보증금을 뺌', () => {
     const own = itemsFor('2027-01-10', {}, 'own')
     const rent = itemsFor('2027-01-10', {}, 'jeonse')
-    expect(rent.length - own.length).toBe(1)
+    expect(rent.length - own.length).toBe(2)
     expect(own.some((i) => i.task.id === 'fixed')).toBe(false)
     expect(checksFor('own').map((c) => c.id)).toEqual(['reg', 'bld'])
     expect(checksFor('half')).toHaveLength(CHECKS.length)
     expect(checkedCount({ reg: true, special: true }, checksFor('own'))).toBe(1)
+  })
+})
+
+describe('전월세 신고', () => {
+  const report = (signedAt?: string) => itemsFor('2027-02-10', {}, 'jeonse', signedAt).find((i) => i.task.id === 'report')!
+  it('기한은 이사일이 아니라 계약한 날에서 30일', () => {
+    expect(report('2026-12-25').due).toBe('2027-01-24')
+    expect(dueText(report('2026-12-25'))).toBe('기한 1월 24일')
+  })
+  it('계약한 날을 모르면 날짜 대신 세는 법', () => {
+    expect(dueText(report())).toBe('계약한 날부터 30일 안')
+  })
+  it('자가는 없음', () => {
+    expect(itemsFor('2027-02-10', {}, 'own').some((i) => i.task.id === 'report')).toBe(false)
   })
 })
 

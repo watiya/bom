@@ -43,9 +43,11 @@ export function removeEntry(list: LogEntry[], id: string): LogEntry[] {
   return list.filter((e) => e.id !== id)
 }
 
-export function yearSummary(list: LogEntry[], year: number): { total: number; count: number } {
-  const mine = list.filter((e) => e.date.startsWith(`${year}-`))
-  return { total: mine.reduce((s, e) => s + (e.cost || 0), 0), count: mine.length }
+/** 한 해 수리비를 낸 사람별로. 나눔은 내 몫을 알 수 없어 따로 둔다 */
+export function yearSummary(list: LogEntry[], year: number): Record<Payer, number> & { count: number } {
+  const all = list.filter((e) => e.date.startsWith(`${year}-`))
+  const by = (p: Payer) => all.reduce((s, e) => s + (e.payer === p ? e.cost || 0 : 0), 0)
+  return { me: by('me'), landlord: by('landlord'), split: by('split'), count: all.length }
 }
 
 const METHODS = Object.keys(METHOD_LABEL)

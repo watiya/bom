@@ -5,7 +5,7 @@ import { disable, keepAsIs } from '../../lib/services'
 import { getServices, setServices } from '../../lib/store'
 import { PHASES, type Phase } from './phase'
 import { archiveCurrentMove, loadContract, saveContract } from './store'
-import { shortDate, type Item } from './tasks'
+import { dueText, shortDate, type Item } from './tasks'
 import type { MoveState } from './state'
 
 /** 단계 바꾸기: 자동 판정이 틀릴 때 직접 고름. 「자동」을 누르면 우리 집 정보로 돌아감 */
@@ -77,7 +77,7 @@ export function TaskSheet({ item, onDone, onUndo, onClose }: { item: Item; onDon
   return (
     <Sheet title={task.title} onClose={onClose} foot={item.done ? <Btn onClick={onUndo}>처리 취소</Btn> : <Btn kind="pri" onClick={onDone}>했음</Btn>}>
       <p className="note" style={{ marginTop: 2 }}>
-        기한 {shortDate(item.due)}
+        {dueText(item)}
         {item.done ? ` · ${shortDate(item.done)} 처리` : ''}
       </p>
       <div className="callout">{task.why}</div>
@@ -101,7 +101,7 @@ export function TaskLine({ i, today, onOpen }: { i: Item; today: string; onOpen:
     <button type="button" className="rb" onClick={onOpen}>
       <span className="tx">
         <span className="t1">{i.task.title}</span>
-        <span className="t2">{i.done ? `${shortDate(i.done)} 처리` : i.due < today ? <b>기한 {shortDate(i.due)} 지남</b> : `기한 ${shortDate(i.due)}`}</span>
+        <span className="t2">{i.done ? `${shortDate(i.done)} 처리` : i.due < today && !i.loose ? <b>{dueText(i)} 지남</b> : dueText(i)}</span>
       </span>
     </button>
   )

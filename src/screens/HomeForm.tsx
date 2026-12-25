@@ -116,12 +116,15 @@ const LINES: Record<Key, { label: string; type?: string }> = {
 /**
  * SH-HOME: 그 순간에 필요한 칸만 묻는 시트. 봄 화면에서 `<HomeSheet fields="lease" onClose=.. />` 로 부른다.
  * title · note 는 연 자리에 맞춘 제목과 안내. start 를 주면 저장된 값 대신 그 값을 채워 연다(저장을 눌러야 우리 집에 남음).
+ * newAddress 를 주면 적어 둔 주소를 새 집으로 바꿀지 묻는다.
  * lease = 주소 · 계약 유형 · 이사일 · 계약 만기일(계약 확인), dwelling = 사는 집(아끼기 항목 구성)
  */
-export function HomeSheet({ fields, title, note, start, onClose, onSaved }: { fields: 'lease' | 'dwelling'; title?: string; note?: string; start?: HomeData; onClose: () => void; onSaved?: () => void }) {
+export function HomeSheet({ fields, title, note, start, newAddress, onClose, onSaved }: { fields: 'lease' | 'dwelling'; title?: string; note?: string; start?: HomeData; newAddress?: string; onClose: () => void; onSaved?: () => void }) {
   const { d, set } = useDraft(start)
   const dirty = useChanged(d)
   const lease = fields === 'lease'
+  const [oldAddress] = useState(d.address)
+  const asks = !!newAddress && !!oldAddress && oldAddress !== newAddress
   const save = () => {
     setHome(cleanHome(d))
     onSaved?.()
@@ -146,6 +149,19 @@ export function HomeSheet({ fields, title, note, start, onClose, onSaved }: { fi
           <div className="tl">
             <Line label="주소" value={d.address} onChange={(v) => set('address', v)} />
           </div>
+          {asks && (
+            <Field label="우리 집 주소 바꾸기">
+              <Opts
+                items={[
+                  { id: 'keep', label: '지금 주소 그대로' },
+                  { id: 'new', label: '새 집으로' },
+                ]}
+                on={d.address === oldAddress ? 'keep' : 'new'}
+                onPick={(v) => v && set('address', v === 'keep' ? oldAddress : newAddress)}
+              />
+              <Src>새 집은 후보 이름으로 채움. 구 이름까지 적으면 버리기의 동네에도 쓰임</Src>
+            </Field>
+          )}
           <Field label="계약 유형">
             <Opts items={contractItems} on={d.contract} onPick={(v) => set('contract', v)} />
           </Field>

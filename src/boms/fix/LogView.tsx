@@ -275,12 +275,14 @@ export function Log() {
     <BomFrame bom="fix">
       <FxNav on="고친 기록" />
       <div className="sum">
-        <div className="k">올해 수리비</div>
+        <div className="k">올해 내가 낸 수리비</div>
         <div className="n">
-          {sum.total.toLocaleString('ko-KR')}
+          {sum.me.toLocaleString('ko-KR')}
           <small>원</small>
         </div>
-        <div className="c">{sum.count}건</div>
+        <div className="c">
+          {[`기록 ${sum.count}건`, sum.landlord > 0 && `집주인 ${won(sum.landlord)}`, sum.split > 0 && `나눔 ${won(sum.split)}`].filter(Boolean).join(' · ')}
+        </div>
       </div>
       <div className="btnrow">
         <Btn kind="pri" onClick={() => setDraft(blank())}>

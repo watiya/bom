@@ -33,7 +33,7 @@ export function readMove(): MoveState {
   const all = loadCandidates()
   const contracted = isContracted(contract)
   const phase = phaseOf({ contracted, moveDate: home.moveDate, today, manual: contract.stage })
-  const items = itemsFor(home.moveDate, loadDone(), home.contract)
+  const items = itemsFor(home.moveDate, loadDone(), home.contract, contract.at)
   return {
     today,
     home,

@@ -4,6 +4,8 @@ import type { Contract } from '../../lib/home'
 import { daysBetween } from '../../lib/services'
 
 export const CHECKED = '2026-12-02'
+/** 전월세 신고: 보증금 6천만원 또는 월세 30만원 초과, 계약한 날부터 30일 (국토교통부 보도자료, 확인 2026-12-25) */
+export const REPORT_DAYS = 30
 
 export interface Link {
   label: string
@@ -27,14 +29,18 @@ export interface Task {
   links?: Link[]
   /** 보증금이 있는 계약에만 필요한 일. 계약 유형이 자가면 뺌 */
   lease?: true
+  /** 기한을 이사일이 아니라 계약한 날에서 세는 일(며칠 뒤) */
+  fromSign?: number
 }
 
 const L = {
   iros: { label: '인터넷등기소', url: 'https://www.iros.go.kr' },
+  rtms: { label: '부동산거래관리시스템', url: 'https://rtms.molit.go.kr' },
   gov24: { label: '정부24', url: 'https://www.gov.kr' },
 }
 
 export const TASKS: Task[] = [
+  { id: 'report', group: 'pre', title: '전월세 신고', why: '보증금 6천만원 또는 월세 30만원을 넘는 계약은 계약한 날부터 30일 안에 신고. 늦으면 과태료. 일부 군 지역은 대상 아님', offset: 0, fromSign: REPORT_DAYS, links: [L.rtms], lease: true },
   { id: 'bill', group: 'pre', title: '관리비 · 공과금 정산', why: '나가는 집의 관리비와 공과금을 이사 날짜 기준으로 정산', offset: -3 },
   { id: 'reg3', group: 'day', title: '잔금 보내기 전 등기부 확인', why: '잔금을 보내기 바로 전에 한 번 더. 바뀐 게 있으면 보내지 않고 중개사와 상의', offset: 0, links: [L.iros] },
   { id: 'meter', group: 'day', title: '계량기 사진', why: '전기 · 수도 · 가스 계량기 숫자를 사진으로. 앞 세입자 요금과 나누는 기준', offset: 0 },
@@ -55,6 +61,9 @@ export const addDays = (d: string, n: number): string => {
 /** 「12.8」 꼴 */
 export const shortDate = (d: string) => `${+d.slice(5, 7)}월 ${+d.slice(8, 10)}일`
 
+/** 「기한 12월 8일」. 계약한 날을 모르면 세는 법만 */
+export const dueText = (i: Item) => (i.loose ? `계약한 날부터 ${i.task.fromSign}일 안` : `기한 ${shortDate(i.due)}`)
+
 /** D-7 · D-day · D+3 */
 export function dday(left: number): string {
   return left === 0 ? 'D-day' : left > 0 ? `D-${left}` : `D+${-left}`
@@ -66,6 +75,8 @@ export const weekTitle = (left: number) => (left > 0 ? `이사일까지 ${dday(l
 export interface Item {
   task: Task
   due: string
+  /** 계약한 날을 몰라 due 를 이사일로 둔 일. 화면에는 날짜 대신 「계약한 날부터 30일 안」 */
+  loose?: true
   /** 처리한 날, 안 했으면 null */
   done: string | null
 }
@@ -73,18 +84,24 @@ export interface Item {
 /** 처리한 일 기록: 할 일 id → 처리한 날 */
 export type DoneMap = Record<string, string>
 
-export function itemsFor(moveDate: string, done: DoneMap, contract: Contract | null = null): Item[] {
+export function itemsFor(moveDate: string, done: DoneMap, contract: Contract | null = null, signedAt = ''): Item[] {
   if (!moveDate) return []
-  return TASKS.filter((t) => !(t.lease && contract === 'own')).map((task) => ({ task, due: addDays(moveDate, task.offset), done: done[task.id] ?? null }))
+  return TASKS.filter((t) => !(t.lease && contract === 'own')).map((task) => ({
+    task,
+    due: task.fromSign && signedAt ? addDays(signedAt, task.fromSign) : addDays(moveDate, task.offset),
+    ...(task.fromSign && !signedAt ? { loose: true as const } : {}),
+    done: done[task.id] ?? null,
+  }))
 }
 
 export const byGroup = (items: Item[], g: TaskGroup) => items.filter((i) => i.task.group === g)
 export const remaining = (items: Item[]) => items.filter((i) => !i.done)
 export const byDue = (items: Item[]) => [...items].sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0))
 
-/** 오늘 줄에 올릴 일: 안 한 일 중 기한이 오늘부터 7일 안이거나 이미 지난 것. due = 남은 날(음수 = 지남) */
+/** 오늘 줄에 올릴 일: 안 한 일 중 기한이 오늘부터 7일 안이거나 이미 지난 것(기한을 모르는 일은 뺌). due = 남은 날(음수 = 지남) */
 export function nearItems(items: Item[], today: string, within = 7): { item: Item; due: number }[] {
   return remaining(items)
+    .filter((item) => !item.loose)
     .map((item) => ({ item, due: daysBetween(today, item.due) }))
     .filter((x) => x.due <= within)
     .sort((a, b) => a.due - b.due)

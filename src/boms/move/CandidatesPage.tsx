@@ -53,6 +53,7 @@ function ContractHome({ c, onClose }: { c: Candidate; onClose: () => void }) {
       fields="lease"
       title="이 집으로 계약"
       note="저장하면 우리 집 값이 바뀜"
+      newAddress={c.name}
       start={contractDraft(was, c, todayStr())}
       onClose={onClose}
       onSaved={() => {
