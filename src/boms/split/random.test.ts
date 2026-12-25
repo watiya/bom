@@ -290,6 +290,23 @@ describe('함께 보기 링크', () => {
     const st = settle({}, sent)
     expect(linkDataOf('2026-12', h, [], { sent }, st.diff, 1).data).toMatchObject({ n: ['가', '나'], tr: [[0, 1, 500]] })
   })
+  it('보낸 뒤 금액이 바뀌어도 보낸 줄과 차액 줄을 합하면 사람별 차액과 같음 (200달)', () => {
+    const r = rng(47)
+    for (let k = 0; k < 200; k++) {
+      const { h, spends, bal } = month(r, r.int(2, 12))
+      const sent = settle(bal, []).lines.filter(() => r.next() < 0.6).map((l) => ({ from: l.from, to: l.to, amount: l.amount, at: '' }))
+      const now = r.next() < 0.5 ? spends.slice(1) : spends
+      const st = settle(balancesOf(now), sent)
+      const { data } = linkDataOf('2026-12', h, now, { sent }, st.changed ? [...st.diff, ...st.sentLines] : st.lines, 1)
+      expect(data.tr.filter((t) => t[3]).length).toBe(sent.length)
+      const left = data.pp.map((p) => p[0] - p[1])
+      for (const [f, t, a] of data.tr) {
+        left[f] += a
+        left[t] -= a
+      }
+      expect(left.every((x) => x === 0)).toBe(true)
+    }
+  })
   it('이월 자리에 숫자가 아닌 값이 오면 안 엶', async () => {
     const bad = { v: 1, m: '2026-12', t: 1, n: ['가'], tr: [], pp: [[1, 1, 'x']] }
     expect(await unpack('j' + btoa(unescape(encodeURIComponent(JSON.stringify(bad)))))).toBeNull()

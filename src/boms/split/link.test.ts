@@ -36,6 +36,15 @@ describe('링크 묶고 풀기', () => {
   })
 })
 
+describe('보냄 표시', () => {
+  const d = base({ tr: [[2, 0, 327000, 1], [1, 0, 231000]] })
+  it('보낸 줄만 표시가 실리고 되돌리면 같다', async () => expect(await unpack(await pack(d))).toEqual(d))
+  it('글에도 보냄이 붙는다', () => expect(shareText(d, '')).toBe('12월 정산\nC → A 327,000원 (보냄)\nB → A 231,000원\n합계 1,116,000원'))
+  it('표시 자리에 다른 값이 오면 안 연다', async () => {
+    for (const x of [0, 2, '1', null]) expect(await unpack(await pack({ ...d, tr: [[2, 0, 1000, x]] } as unknown as LinkData))).toBeNull()
+  })
+})
+
 describe('상한', () => {
   it('목록이 짧으면 그대로', async () => {
     const b = await build(base({ sp: many(5) }))

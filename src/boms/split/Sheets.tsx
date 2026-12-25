@@ -422,7 +422,7 @@ export function FixedSheet({ house, fixed, name: pre, onClose }: { house: House;
   )
 }
 
-/** SH-PAY 보낼 돈. mine 은 내가 받을 줄. 금액 복사만(송금은 은행 · 페이 앱에서). 받은 링크(SL-VW)에서는 계좌와 보냄 표시가 없다 */
+/** SH-PAY 보낼 돈. mine 은 내가 받을 줄. 금액 복사만(송금은 은행 · 페이 앱에서). 받은 링크(SL-VW)에서는 계좌와 보냄 표시 단추가 없다 */
 export function PaySheet({ line, nameOf, mine, memo, sent, canMark, view, onMark, onUnmark, onClose }: { line: Transfer; nameOf: (id: string) => string; mine?: boolean; memo?: string; sent?: boolean; canMark?: boolean; view?: boolean; onMark?: () => void; onUnmark?: () => void; onClose: () => void }) {
   const [copied, setCopied] = useState<'' | 'amount' | 'account' | 'fail'>('')
   const copy = async (what: 'amount' | 'account', text: string) => {
@@ -483,7 +483,7 @@ export function PaySheet({ line, nameOf, mine, memo, sent, canMark, view, onMark
           </div>
         </div>
       )}
-      <Src>{view ? '송금은 은행 · 페이 앱에서. 받은 링크에는 계좌와 보냄 표시가 없음' : '송금은 은행 · 페이 앱에서'}</Src>
+      <Src>{view ? '송금은 은행 · 페이 앱에서. 받은 링크에는 계좌가 없음' : '송금은 은행 · 페이 앱에서'}</Src>
     </Sheet>
   )
 }
@@ -506,12 +506,13 @@ export function ShareSheet({ data, ids, house, onClose }: { data: LinkData; ids:
     if (!withMemo) return undefined
     const out: Record<number, string> = {}
     for (const t of data.tr) {
+      if (t[3]) continue
       const m = house.people.find((p) => p.id === ids[t[1]])?.memo
       if (m) out[t[1]] = m
     }
     return out
   }, [withMemo, data, ids, house])
-  const anyMemo = data.tr.some((t) => house.people.find((p) => p.id === ids[t[1]])?.memo)
+  const anyMemo = data.tr.some((t) => !t[3] && house.people.find((p) => p.id === ids[t[1]])?.memo)
   const sd: LinkData = state && state !== 'wait' && state.summary ? { ...data, sp: undefined } : data
   const text = shareText(sd, url, memos)
   const preview = shareText(sd, url ? `${url.slice(0, 44)}…` : '', memos)
@@ -564,7 +565,7 @@ export function ShareSheet({ data, ids, house, onClose }: { data: LinkData; ids:
           <button type="button" className="btn block" style={{ marginTop: 10 }} onClick={() => copy('text', text)}>
             {copied === 'text' ? '복사함' : '글 복사'}
           </button>
-          <Src>링크에는 계좌 메모 · 다른 달 · 고정비 설정 · 보냄 표시가 안 담김</Src>
+          <Src>링크에는 계좌 메모 · 다른 달 · 고정비 설정이 안 담김{data.tr.some((t) => t[3]) && '. 보냄 표시는 지금 상태로 담김'}</Src>
         </>
       )}
     </Sheet>

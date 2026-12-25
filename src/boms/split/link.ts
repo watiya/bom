@@ -1,4 +1,4 @@
-// 함께 보기 링크 (BOM-IA 4-4). 서버 없이 주소 # 뒤에 압축 데이터를 싣는다. 계좌 메모 · 다른 달 · 고정비 설정 · 보냄 표시는 담지 않는다
+// 함께 보기 링크 (BOM-IA 4-4). 서버 없이 주소 # 뒤에 압축 데이터를 싣는다. 계좌 메모 · 다른 달 · 고정비 설정은 담지 않는다
 import { CATEGORIES, peopleInMonth, personRows, type Category, type House, type MonthRec, type Spend, type Transfer } from './calc'
 
 export const LINK_LIMIT = 8000
@@ -13,8 +13,8 @@ export interface LinkData {
   t: number
   /** 사람 이름 */
   n: string[]
-  /** 송금 줄: [보내는 사람 번호, 받는 사람 번호, 원] */
-  tr: [number, number, number][]
+  /** 송금 줄: [보내는 사람 번호, 받는 사람 번호, 원, 만든 때 이미 보냄으로 표시했으면 1] */
+  tr: [number, number, number, 1?][]
   /** 사람별 [낸 돈, 몫, 지난달에서 넘어온 돈] */
   pp: [number, number, number?][]
   /** 쓴 돈: [날짜, 무엇, 분류 번호, 원, 낸 사람 번호, 고정비면 1]. 길면 빠진다 */
@@ -38,10 +38,10 @@ export function packSpends(list: SpendRow[]): NonNullable<LinkData['sp']> {
 }
 
 /**
- * 지금 달을 링크에 실을 모양으로. lines 는 정산 화면에 보이는 그 송금 줄(모으기 · 차액 포함).
- * 계좌 메모 · 다른 달 · 고정비 설정 · 보냄 표시는 담지 않는다. ids 는 사람 번호 순서(글에 계좌 메모를 붙일 때 쓴다)
+ * 지금 달을 링크에 실을 모양으로. lines 는 정산 화면에 보이는 그 송금 줄(모으기 · 차액 · 보낸 줄 포함).
+ * 계좌 메모 · 다른 달 · 고정비 설정은 담지 않는다. ids 는 사람 번호 순서(글에 계좌 메모를 붙일 때 쓴다)
  */
-export function linkDataOf(month: string, house: House, spends: Spend[], rec: Pick<MonthRec, 'carry' | 'sent'>, lines: Transfer[], now = Date.now()): { data: LinkData; ids: string[] } {
+export function linkDataOf(month: string, house: House, spends: Spend[], rec: Pick<MonthRec, 'carry' | 'sent'>, lines: (Transfer & { sent?: boolean })[], now = Date.now()): { data: LinkData; ids: string[] } {
   const ids = peopleInMonth(house, spends, rec)
   const idx = (id: string) => ids.indexOf(id)
   const sorted = [...spends].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
@@ -52,7 +52,7 @@ export function linkDataOf(month: string, house: House, spends: Spend[], rec: Pi
       m: month,
       t: now,
       n: ids.map((id) => house.people.find((p) => p.id === id)!.name),
-      tr: lines.filter((t) => idx(t.from) >= 0 && idx(t.to) >= 0).map((t) => [idx(t.from), idx(t.to), t.amount]),
+      tr: lines.filter((t) => idx(t.from) >= 0 && idx(t.to) >= 0).map((t) => (t.sent ? [idx(t.from), idx(t.to), t.amount, 1] : [idx(t.from), idx(t.to), t.amount])),
       pp: personRows(ids, spends, rec.carry).map((r) => (r.carry ? [r.paid, r.share, r.carry] : [r.paid, r.share])),
       sp: packSpends(sorted.filter((s) => idx(s.payer) >= 0).map((s) => ({ date: s.date, what: s.what, category: s.category, amount: s.amount, payer: idx(s.payer), fixed: !!s.fixedId }))),
     },
@@ -96,7 +96,7 @@ function valid(d: unknown): d is LinkData {
   if (x.v !== 1 || typeof x.m !== 'string' || !/^\d{4}-\d{2}$/.test(x.m) || !num(x.t)) return false
   if (!Array.isArray(x.n) || x.n.length < 1 || x.n.length > 12 || !x.n.every((s) => typeof s === 'string')) return false
   if (!Array.isArray(x.pp) || x.pp.length !== x.n.length || !x.pp.every((p) => Array.isArray(p) && num(p[0]) && num(p[1]) && (p[2] === undefined || num(p[2])))) return false
-  if (!Array.isArray(x.tr) || !x.tr.every((t) => Array.isArray(t) && t.length === 3 && t.every(num) && t[0] >= 0 && t[0] < x.n.length && t[1] >= 0 && t[1] < x.n.length && t[2] > 0)) return false
+  if (!Array.isArray(x.tr) || !x.tr.every((t) => Array.isArray(t) && (t.length === 3 || (t.length === 4 && t[3] === 1)) && t.every(num) && t[0] >= 0 && t[0] < x.n.length && t[1] >= 0 && t[1] < x.n.length && t[2] > 0)) return false
   if (x.sp !== undefined) {
     if (!Array.isArray(x.sp)) return false
     if (!x.sp.every((s) => Array.isArray(s) && typeof s[0] === 'string' && typeof s[1] === 'string' && num(s[2]) && num(s[3]) && num(s[4]) && s[4] >= 0 && s[4] < x.n.length)) return false
@@ -162,7 +162,7 @@ const fmt = (n: number) => n.toLocaleString('en-US')
 /** 카톡에 붙일 글. memos 는 사람 번호 → 계좌 메모(켠 사람만) */
 export function shareText(d: LinkData, url: string, memos?: Record<number, string>): string {
   const lines = [`${Number(d.m.slice(5, 7))}월 정산`]
-  for (const [f, t, a] of d.tr) lines.push(`${d.n[f]} → ${d.n[t]} ${fmt(a)}원`)
+  for (const [f, t, a, sent] of d.tr) lines.push(`${d.n[f]} → ${d.n[t]} ${fmt(a)}원${sent ? ' (보냄)' : ''}`)
   if (!d.tr.length) lines.push('보낼 돈 없음')
   const total = d.pp.reduce((a, p) => a + p[0], 0)
   lines.push(`합계 ${fmt(total)}원`)

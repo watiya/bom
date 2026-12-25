@@ -37,7 +37,7 @@ export default function Se() {
   const remain = Object.values(st.remaining).reduce((a, n) => a + Math.max(0, n), 0)
   const close = () => (remain > 0 || pending.length > 0 ? setSheet({ t: 'close' }) : closeMonth(month))
   const share = (
-    <button type="button" className="btn block" style={{ marginTop: 12 }} onClick={() => setSheet({ t: 'share', ...linkDataOf(month, house, view.spends, view.rec, st.changed ? st.diff : st.lines) })}>
+    <button type="button" className="btn block" style={{ marginTop: 12 }} onClick={() => setSheet({ t: 'share', ...linkDataOf(month, house, view.spends, view.rec, st.changed ? [...st.diff, ...st.sentLines] : st.lines) })}>
       <Icon name="file" />
       함께 보기
     </button>

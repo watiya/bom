@@ -149,14 +149,14 @@ h2{font-size:18px;font-weight:700;line-height:24px}
 .btn{height:44px;padding:0 18px;border-radius:999px;background:#fff;box-shadow:var(--sh-line);font-size:15px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;color:var(--ink);text-decoration:none}
 .btn.pri{background:var(--point);color:var(--point-on);box-shadow:none}
 .btn.ink{background:var(--ink);color:#fff;box-shadow:none}
-.btn.line{background:transparent;box-shadow:none;border:1.5px solid var(--ink)}
+.btn.line{background:transparent;box-shadow:none;border:1.5px solid var(--line2)}
 .btn.sm{height:36px;padding:0 14px;font-size:14px}
 .btn.block{display:flex;width:100%}
 .btn.dis{opacity:.4}
 .btn.danger{color:#c4271c}
-.act{height:30px;padding:0 12px;border-radius:999px;border:1.5px solid var(--ink);font-size:13px;font-weight:600;display:inline-flex;align-items:center;white-space:nowrap;flex:none;background:transparent;color:var(--ink)}
-.act.q{border-color:var(--line2);color:var(--sub)}
-.act.fill{background:var(--ink);color:#fff}
+.act{height:30px;padding:0 12px;border-radius:999px;border:1.5px solid var(--line2);font-size:13px;font-weight:600;display:inline-flex;align-items:center;white-space:nowrap;flex:none;background:transparent;color:var(--ink)}
+.act.q{color:var(--sub)}
+.act.fill{background:var(--ink);border-color:var(--ink);color:#fff}
 
 /* 16. 입력칸 · 숫자 입력 */
 .field{margin-top:14px}

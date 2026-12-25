@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { Btn, Callout, Empty, Logo, Src } from '../../ui'
 import { Screen } from '../../ui'
-import { fmt, signed, won, type Transfer } from './calc'
+import { fmt, signed, won, type Line, type Transfer } from './calc'
 import { isStale, madeAt, rowsOf, unpack, type LinkData } from './link'
 import { loadMe, saveMe } from './store'
 import { PaySheet } from './Sheets'
@@ -57,7 +57,10 @@ export default function Vw() {
     const meIdx = d.n.indexOf(me)
     const asking = meIdx < 0 || pick
     const rows = rowsOf(d)
-    const tr: Transfer[] = d.tr.map(([f, t, a]) => ({ from: String(f), to: String(t), amount: a }))
+    const tr: Line[] = d.tr.map(([f, t, a, sent]) => ({ from: String(f), to: String(t), amount: a, sent: sent === 1 }))
+    // 아직 안 보낸 줄만 보낼 돈 · 받을 돈으로 센다
+    const todo = tr.filter((l) => !l.sent)
+    const sentN = tr.length - todo.length
     const nameOf = (id: string) => d.n[Number(id)] ?? '?'
     const stale = isStale(d.t, st.now)
     const head = (
@@ -110,14 +113,15 @@ export default function Vw() {
       )
     } else {
       const meId = String(meIdx)
-      const out = tr.filter((l) => l.from === meId)
-      const inn = tr.filter((l) => l.to === meId)
+      const out = todo.filter((l) => l.from === meId)
+      const inn = todo.filter((l) => l.to === meId)
+      const did = tr.some((l) => l.sent && (l.from === meId || l.to === meId))
       const sumOf = (l: Transfer[]) => l.reduce((a, x) => a + x.amount, 0)
       const pp = d.pp.map(([paid, share, carry], i) => {
         const diff = paid - share + (carry ?? 0)
         const id = String(i)
-        // 보낸 뒤 금액이 바뀐 달은 남은 차액 줄만 실린다. 사람별 차액과의 차이가 이미 오간 돈
-        const moved = sumOf(tr.filter((l) => l.to === id)) - sumOf(tr.filter((l) => l.from === id)) - diff
+        // 안 보낸 줄로 남은 돈과 사람별 차액의 차이가 이미 오간 돈
+        const moved = sumOf(todo.filter((l) => l.to === id)) - sumOf(todo.filter((l) => l.from === id)) - diff
         return { i, paid, share, carry: carry ?? 0, diff, moved }
       })
       const month = Number(d.m.slice(5, 7))
@@ -179,18 +183,19 @@ export default function Vw() {
               <>
                 <div className="k">{me}</div>
                 <div className="big">정산 끝</div>
-                <div className="s">{month}월에 주고받을 돈 없음</div>
+                <div className="s">{did ? `${month}월 정산 · 남은 송금 없음` : `${month}월에 주고받을 돈 없음`}</div>
               </>
             )}
           </div>
           {tr.length > 0 && (
             <>
-              <Sec title="전체 송금 줄" />
+              <Sec title="전체 송금 줄" sm={sentN ? `${sentN} / ${tr.length} 보냄` : undefined} />
               <LineList>
                 {tr.map((l, i) => (
                   <LineRow key={i} line={l} nameOf={nameOf} meId={meId} plain />
                 ))}
               </LineList>
+              {sentN > 0 && <Src>보냄 표시는 링크를 만든 때 기준</Src>}
             </>
           )}
           <Sec title="사람별" />
@@ -209,7 +214,7 @@ export default function Vw() {
                 </div>
                 <div className={`df${r.diff > 0 ? ' pos' : ''}`}>
                   <b>{signed(r.diff)}</b>
-                  <small>{r.diff > 0 ? '받을 돈' : r.diff < 0 ? '보낼 돈' : '정산 끝'}</small>
+                  <small>{r.diff + r.moved === 0 ? '정산 끝' : r.diff > 0 ? '받을 돈' : '보낼 돈'}</small>
                 </div>
               </div>
             ))}
