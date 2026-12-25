@@ -94,6 +94,8 @@ export interface PickInput {
   presetId: string
   /** 도시가스 「난방도 가스로」 */
   heat?: boolean
+  /** 추가하면서 넣은 마지막으로 한 날. 없거나 앞날이면 「모르면 오늘부터」 를 따름 */
+  last?: DateStr
 }
 
 /** 기본 목록에서 고른 것들을 더한다. knowsLast = false(「모르면 오늘부터」 끔)면 마지막 날을 모름으로 두어 오늘 바로 챙기게 한다 */
@@ -102,7 +104,8 @@ export function addPicks(items: Item[], picks: PickInput[], today: DateStr, star
   for (const pk of picks) {
     const p = presetOf(pk.presetId)
     if (!p || out.some((i) => i.preset === p.id)) continue
-    out.push(fromPreset(p, pk.heat, today, startToday, mk()))
+    const it = fromPreset(p, pk.heat, today, startToday, mk())
+    out.push(pk.last && isDate(pk.last) && pk.last <= today ? { ...it, last: pk.last } : it)
   }
   return out
 }

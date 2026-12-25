@@ -5,8 +5,8 @@ import { BomFrame } from '../shared'
 import { Btn, Empty, Field, Input, Toggle } from '../../ui'
 import { finish, useLeaveGuard } from '../../router'
 import { todayStr } from '../../lib/services'
-import { NAME_MAX, isDate } from './data'
-import { addCycle, fmtDate, LEADS, LEAD_LABEL, UNIT_LABEL, type Lead, type Unit } from './model'
+import { NAME_MAX, fromPreset, isDate } from './data'
+import { addCycle, fmtDate, LEADS, LEAD_LABEL, nextDue, UNIT_LABEL, type Lead, type Unit } from './model'
 import { PRESETS, presetOf, type Preset } from './presets'
 import { careActions, useItems } from './store'
 import { Chk } from './parts'
@@ -22,12 +22,15 @@ export function Add() {
   const [sel, setSel] = useState<string[]>(() => (pre && presetOf(pre) && !items.some((i) => i.preset === pre) ? [pre] : []))
   const [heat, setHeat] = useState(true)
   const [startToday, setStartToday] = useState(true)
+  const [last, setLast] = useState<Record<string, string>>({})
+  const today = todayStr()
   const have = (p: Preset) => items.some((i) => i.preset === p.id)
   const toggle = (id: string) => setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]))
   const n = sel.length
+  const future = sel.some((id) => (last[id] ?? '') > today)
   const save = () => {
     careActions.addPicks(
-      sel.map((presetId) => ({ presetId, heat })),
+      sel.map((presetId) => ({ presetId, heat, last: last[presetId] || undefined })),
       startToday,
     )
     finish('/care')
@@ -77,6 +80,7 @@ export function Add() {
                       </p>
                     </div>
                   )}
+                  {sel.includes(p.id) && !added && <LastDay preset={p} heat={heat} value={last[p.id] ?? ''} today={today} onChange={(v) => setLast((l) => ({ ...l, [p.id]: v }))} />}
                 </Fragment>
               )
             })}
@@ -91,13 +95,13 @@ export function Add() {
                 <div className="lr">
                   <div className="tx">
                     <div className="t1">마지막 관리일 모르면 오늘부터</div>
-                    <div className="t2">{startToday ? '오늘 한 것으로 보고 다음 때를 셈. 아는 날짜는 추가한 뒤 물건 화면에서 고침' : '고른 물건을 모두 오늘 할 일로 올림'}</div>
+                    <div className="t2">{startToday ? '날짜를 비운 물건은 오늘 한 것으로 보고 다음 때를 셈' : '날짜를 비운 물건은 오늘 할 일로 올림'}</div>
                   </div>
                   <Toggle on={startToday} onChange={setStartToday} label="마지막 관리일 모르면 오늘부터" />
                 </div>
               </div>
               <div className="stickf">
-                <Btn kind="pri" block dis={n === 0} onClick={save}>
+                <Btn kind="pri" block dis={n === 0 || future} onClick={save}>
                   {n === 0 ? '추가할 물건 고르기' : `${n}개 추가`}
                 </Btn>
               </div>
@@ -108,6 +112,19 @@ export function Add() {
         <Custom initName={fixTitle} />
       )}
     </BomFrame>
+  )
+}
+
+/** 고른 물건의 마지막으로 한 날. 모르면 비워 둠 */
+function LastDay({ preset, heat, value, today, onChange }: { preset: Preset; heat: boolean; value: string; today: string; onChange: (v: string) => void }) {
+  const future = value > today
+  const next = isDate(value) && !future ? nextDue({ ...fromPreset(preset, heat, today, true, ''), last: value }, today) : null
+  return (
+    <div className="subq">
+      <div className="q">마지막으로 한 날 (모르면 비움)</div>
+      <Input type="date" label={`${preset.name} 마지막으로 한 날`} value={value} max={today} onChange={onChange} />
+      {future ? <p className="src warn">오늘까지의 날짜만 넣을 수 있음</p> : next && <p className="src">다음 때 {fmtDate(next, today)}</p>}
+    </div>
   )
 }
 

@@ -407,13 +407,6 @@ function EntrySheet({ kind: kind0, month: month0, edit, now, onClose, onTier }: 
         <Field label="메모 (선택)">
           <input className="inp val" aria-label="메모" maxLength={40} value={memo} onChange={(e) => setMemo(e.target.value)} />
         </Field>
-        {!edit && !dup && (
-          <div className="pad">
-            <Btn dis block>
-              고지서 사진으로 넣기 · 나중
-            </Btn>
-          </div>
-        )}
         {edit && exists && (
           <div className="pad">
             <Btn kind="danger" block onClick={() => setAsk(true)}>

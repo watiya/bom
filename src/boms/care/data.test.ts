@@ -35,6 +35,13 @@ describe('물건 더하기', () => {
     expect(a[1]).toMatchObject({ baseMonth: 10, cycle: { n: 12, unit: 'month' } })
     expect(addPicks(a, [{ presetId: 'water' }], today, true, mk)).toHaveLength(2)
   })
+  it('추가하면서 넣은 마지막 날을 쓰고, 앞날이나 잘못된 날은 쓰지 않는다', () => {
+    const of = (last: string, start = true) => addPicks([], [{ presetId: 'water', last }], '2026-06-07', start, () => 'w')[0].last
+    expect(of('2026-05-01')).toBe('2026-05-01')
+    expect(of('2026-05-01', false)).toBe('2026-05-01')
+    expect(of('2026-06-08')).toBe('2026-06-07')
+    expect(of('2026-13-40', false)).toBe('')
+  })
   it('「모르면 오늘부터」를 끄면 오늘 바로 챙김', () => {
     const a = addPicks([], [{ presetId: 'purifier' }], today, false, mk)
     expect(a[0].last).toBe('')
