@@ -7,7 +7,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 
 const PORT = 4182
 const BASE = `http://localhost:${PORT}`
-const MOCK = '/Users/jiyu/Works_jiyu/lab/app-ideas/bom-screens'
+const MOCK = decodeURIComponent(new URL('../../../lab/app-ideas/bom-screens', import.meta.url).pathname)
 const APP_DIR = 'docs/shots/app'
 const CMP_DIR = 'docs/shots/compare'
 await mkdir(APP_DIR, { recursive: true })
