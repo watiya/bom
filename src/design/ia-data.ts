@@ -59,7 +59,7 @@ export const IA_COLUMNS: IaColumn[] = [
         title: 'MN-H 머리',
         sub: '[정함][와이어]',
         cells: [
-          c('MN-H-name', '이름 자리 「봄」(이름 미정)', { q: [1] }),
+          c('MN-H-name', '로고 「살아봄」', { q: [1] }),
           c('MN-H-home', '「우리 집」(집 아이콘, 오른쪽 작은 버튼)', {
             lines: ['우리 집 입구는 여기에만. 봄 화면 머리에는 두지 않음'],
             go: [{ to: 'HO', label: 'HO' }],
@@ -677,7 +677,7 @@ export const IA_LATER: string[] = [
 
 // 8절 결정 필요(1~18) + BOM-FLOW.md 결정 필요(19~23). 2~23 은 제안대로 확정(2026-12-07)
 export const IA_DECISIONS: { n: number; what: string; proposal: string; status: '확정' | '남음' }[] = [
-  { n: 1, what: '서비스 이름', proposal: '집에서 정함. 정하면 MN-H 이름 자리와 문서 제목을 바꿈', status: '남음' },
+  { n: 1, what: '서비스 이름', proposal: '「살아봄」(2026-12-25)', status: '확정' },
   { n: 2, what: '화면 목록 더하기 · 빼기', proposal: '아래 3 · 5 · 6 을 먼저 정하면 목록이 굳음', status: '확정' },
   { n: 3, what: '누가 내나는 화면인가 칸인가', proposal: '카드 안 칸. 급한 순간에 화면을 하나 더 넘기지 않게. ID FX-PAY 는 구역 이름으로 남김', status: '확정' },
   { n: 4, what: '고장 머리의 우리 집 버튼', proposal: '9장대로 뺌. 와이어 설명을 고침', status: '확정' },

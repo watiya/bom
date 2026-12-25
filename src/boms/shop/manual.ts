@@ -65,8 +65,11 @@ export function cleanLink(s: string): string {
   return /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(t) ? `https://${t}` : t
 }
 
-/** 입력값 검사. 링크는 비어 있거나 http(s) 주소만 */
-export function validateManual(f: ManualForm, unit: Unit): ManualResult {
+/**
+ * 입력값 검사. 링크는 비어 있거나 http(s) 주소만.
+ * 고칠 때(prev)는 손대지 않은 양 · 가격을 다시 따지지 않는다(전에 저장된 상품의 이름만 고치려다 막히지 않게)
+ */
+export function validateManual(f: ManualForm, unit: Unit, prev?: Pick<ManualProduct, 'price' | 'amountPerPack' | 'packCount'>): ManualResult {
   const errors: Partial<Record<keyof ManualForm, string>> = {}
   const title = f.title.trim()
   if (!title) errors.title = '상품명 필요'
@@ -90,12 +93,13 @@ export function validateManual(f: ManualForm, unit: Unit): ManualResult {
   if (!Number.isInteger(shipping) || shipping < 0 || shipping > LIMITS.shipping) errors.shipping = '0원 이상 10만원 이하의 정수'
   const amountPerPack = num(f.amountPerPack)
   if (!(amountPerPack > 0) || amountPerPack > LIMITS.amount) errors.amountPerPack = '0보다 크고 100만 이하'
-  else if ((unit === '매' || unit === '롤' || unit === '개') && !Number.isInteger(amountPerPack)) errors.amountPerPack = `${unit} 수는 정수`
+  else if ((unit === '매' || unit === '롤' || unit === '개') && !Number.isInteger(amountPerPack) && amountPerPack !== prev?.amountPerPack) errors.amountPerPack = `${unit} 수는 정수`
   const packCount = num(f.packCount)
   if (!Number.isInteger(packCount) || packCount < 1 || packCount > LIMITS.pack) errors.packCount = '1 이상 1000 이하의 정수'
 
   if (Object.keys(errors).length > 0) return { ok: false, errors }
-  if (!plausibleUnitPrice(price, { packCount, amountPerPack, unit })) {
+  const same = !!prev && price === prev.price && amountPerPack === prev.amountPerPack && packCount === prev.packCount
+  if (!same && !plausibleUnitPrice(price, { packCount, amountPerPack, unit })) {
     return { ok: false, errors: { price: '용량에 비해 가격이 지나치게 낮거나 높음. 가격과 양 확인' } }
   }
   return { ok: true, value: { title, link, price, shipping, packCount, amountPerPack } }

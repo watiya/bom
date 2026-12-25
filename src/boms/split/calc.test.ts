@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  addMonth, balancesOf, carryOf, collectTransfers, directRest, dueDate, fixedActive, fixedPending, fixedState, lastDay, minTransfers, personRows, ratioTotal, remainingAfter, settle,
+  addMonth, balancesOf, carryOf, collectTransfers, directRest, dueDate, fixedActive, fixedPending, fixedState, lastDay, minTransfers, personRows, ratioMoved, ratioTotal, remainingAfter, resplit, settle,
   sharesFor, spendFromFixed, spendProblem, totalsOf, daysToMonthEnd, type Fixed, type House, type MonthRec, type Spend,
 } from './calc'
 
@@ -14,6 +14,35 @@ const house = (n = 3, extra: Partial<House> = {}): House => ({
 const sum = (o: Record<string, number>) => Object.values(o).reduce((a, b) => a + b, 0)
 const spend = (payer: string, amount: number, h: House, mode: Spend['mode'] = { kind: 'default' }, fixedId?: string): Spend => ({
   id: `${payer}${amount}`, month: '2026-12', date: '2026-12-05', what: 'x', category: '그 밖', amount, payer, mode, shares: sharesFor(amount, payer, mode, h), origin: fixedId ? '고정비' : '직접', fixedId, at: '',
+})
+
+describe('적은 돈 고치기', () => {
+  const by = (a: number, b: number) => house(2, { mode: 'ratio', ratio: { A: a, B: b } })
+  const again = (s: Spend, amount: number, h: House) => resplit({ amount, payer: s.payer, mode: s.mode }, s, h)
+  it('집 비율을 바꾼 뒤 금액만 고쳐도 그때 비율로 나눈다', () => {
+    const s = spend('A', 10000, by(2, 1))
+    expect(again(s, 900000, by(1, 1))).toEqual({ A: 600000, B: 300000 })
+    expect(again(s, 900000, house(2))).toEqual({ A: 600000, B: 300000 })
+    expect(ratioMoved(s, by(1, 1))).toBe(true)
+    expect(ratioMoved(s, by(2, 1))).toBe(false)
+    expect(ratioMoved(spend('A', 10000, by(2, 1), { kind: 'equal' }), by(1, 1))).toBe(false)
+  })
+  it('똑같이 나눴던 돈은 비율로 바꾼 뒤에도 똑같이', () => {
+    expect(again(spend('A', 10001, house(2)), 5000, by(3, 1))).toEqual({ A: 2500, B: 2500 })
+  })
+  it('비율을 안 바꿨으면 지금 비율 그대로, 합은 금액과 같다', () => {
+    const s = again(spend('B', 10000, by(7, 3)), 777, by(7, 3))
+    expect(s).toEqual(sharesFor(777, 'B', { kind: 'default' }, by(7, 3)))
+    expect(sum(s)).toBe(777)
+  })
+  it('나중에 온 사람은 끼지 않고 숨긴 사람 몫은 남는다', () => {
+    const h = house(3)
+    h.people[1].hidden = true
+    expect(again(spend('A', 10000, house(2)), 6000, h)).toEqual({ A: 3000, B: 3000 })
+  })
+  it('나누는 법을 바꾸면 새로 고른 법으로', () => {
+    expect(resplit({ amount: 10000, payer: 'A', mode: { kind: 'equal' } }, spend('A', 10000, by(3, 1)), by(3, 1))).toEqual({ A: 5000, B: 5000 })
+  })
 })
 
 describe('몫 나누기', () => {

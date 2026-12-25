@@ -23,6 +23,22 @@ describe('mallFromLink', () => {
   })
 })
 
+describe('validateManual: 전에 저장된 상품 고치기', () => {
+  const half = { price: 9900, amountPerPack: 1.5, packCount: 1 }
+  const f: ManualForm = { ...ok, title: '새 이름', price: '9,900', amountPerPack: '1.5', packCount: '1' }
+  it('양 · 가격이 그대로면 이름만 고쳐 저장', () => {
+    expect(validateManual(f, '개').ok).toBe(false)
+    expect(validateManual(f, '개', half).ok).toBe(true)
+    const dear = { price: 900000, amountPerPack: 1, packCount: 1 }
+    const g = { ...f, price: '900,000', amountPerPack: '1' }
+    expect(validateManual(g, '개').ok).toBe(false)
+    expect(validateManual(g, '개', dear).ok).toBe(true)
+  })
+  it('양을 바꾸면 다시 검사', () => {
+    expect(validateManual({ ...f, amountPerPack: '2.5' }, '개', half).ok).toBe(false)
+  })
+})
+
 describe('validateManual', () => {
   it('정상값 통과, 배송비 빈칸은 0', () => {
     const r = validateManual(ok, '매')

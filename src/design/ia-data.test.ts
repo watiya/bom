@@ -28,7 +28,7 @@ describe('IA 데이터', () => {
 
   test('결정 필요 1~23, 칸에 붙은 번호는 모두 있는 결정이다', () => {
     expect(IA_DECISIONS.map((d) => d.n)).toEqual(Array.from({ length: 23 }, (_, i) => i + 1))
-    expect(IA_DECISIONS.filter((d) => d.status === '남음').map((d) => d.n)).toEqual([1, 18])
+    expect(IA_DECISIONS.filter((d) => d.status === '남음').map((d) => d.n)).toEqual([18])
     const used = new Set(allIaCells().flatMap((x) => x.q ?? []))
     for (const n of used) expect(IA_DECISIONS.some((d) => d.n === n), `결정 ${n}`).toBe(true)
   })

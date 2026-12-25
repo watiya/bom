@@ -193,15 +193,42 @@ export function editHouse(h: House, prev: Spend): House {
 }
 
 /**
+ * 저장된 몫에서 그때의 비율을 되찾는다. 원 단위 나머지까지 똑같이 나오는 가장 작은 정수 비율을 쓰고,
+ * 없으면(옛 기록을 손본 경우 등) 저장된 몫 자체를 비율로 쓴다.
+ */
+function pastRatio(prev: Spend, h: House): Record<string, number> {
+  const ids = Object.keys(prev.shares)
+  for (let t = ids.length; t <= 300; t++) {
+    const w = Object.fromEntries(ids.map((id) => [id, Math.round((prev.shares[id] * t) / prev.amount)]))
+    if (ids.some((id) => w[id] < 1)) continue
+    const s = sharesFor(prev.amount, prev.payer, { kind: 'ratio' }, { ...h, ratio: w })
+    if (ids.every((id) => s[id] === prev.shares[id])) return w
+  }
+  return prev.shares
+}
+
+/** 집 설정을 따르는 돈(기본 · 비율)인데 적은 뒤에 집의 비율이 바뀌었나 */
+export function ratioMoved(prev: Spend, h: House): boolean {
+  if (prev.mode.kind !== 'default' && prev.mode.kind !== 'ratio') return false
+  const was = new Set(participants(prev))
+  const now = sharesFor(prev.amount, prev.payer, prev.mode, only(h, (p) => was.has(p.id)))
+  return Object.keys(prev.shares).some((id) => now[id] !== prev.shares[id])
+}
+
+/**
  * 이미 적은 돈을 고칠 때의 몫. 돈에 관한 값이 그대로면 저장해 둔 몫을 그대로 쓴다.
  * 나누는 법이 그대로면 그때 나눈 사람끼리 다시 나눈다(나중에 숨긴 사람 몫이 사라지거나 나중에 온 사람이 끼어들지 않게).
+ * 집의 비율을 그 뒤에 바꿨어도 그때 비율로 나눈다.
  */
 export function resplit(next: Pick<Spend, 'amount' | 'payer' | 'mode'>, prev: Spend, h: House): Record<string, number> {
   const sameMode = JSON.stringify(next.mode) === JSON.stringify(prev.mode)
   if (sameMode && next.amount === prev.amount && next.payer === prev.payer) return { ...prev.shares }
   const kept = next.mode.kind === prev.mode.kind && prev.mode.kind !== 'one' && prev.mode.kind !== 'direct'
   const was = new Set(participants(prev))
-  return sharesFor(next.amount, next.payer, next.mode, kept ? only(h, (p) => was.has(p.id)) : editHouse(h, prev))
+  if (!kept) return sharesFor(next.amount, next.payer, next.mode, editHouse(h, prev))
+  const then = only(h, (p) => was.has(p.id))
+  if (ratioMoved(prev, h)) return sharesFor(next.amount, next.payer, { kind: 'ratio' }, { ...then, ratio: pastRatio(prev, then) })
+  return sharesFor(next.amount, next.payer, next.mode, then)
 }
 
 /** 쓴 돈 한 건을 저장해도 되나: 금액이 양의 정수, 낸 사람이 있고, 직접 금액이면 합이 맞음 */

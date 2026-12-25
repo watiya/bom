@@ -7,7 +7,7 @@ import { guessAmount, num, removeManual, toOffer, upsertManual, validateManual, 
 import { baseLabel, formatWon, formula, rankOffers, type Category } from './unitPrice'
 
 const EMPTY: ManualForm = { link: '', title: '', price: '', shipping: '', amountPerPack: '', packCount: '1' }
-const comma = (n: number) => n.toLocaleString('ko-KR', { maximumFractionDigits: 2 })
+const comma = (n: number) => n.toLocaleString('ko-KR', { maximumFractionDigits: 12 })
 const formOf = (m: ManualProduct): ManualForm => ({
   link: m.link,
   title: m.title,
@@ -27,7 +27,7 @@ export function AddSheet({ category, edit, onClose }: { category: Category; edit
   const [saved, setSaved] = useState('')
   const { unit } = category
   const dirty = useChanged(f)
-  const r = validateManual(f, unit)
+  const r = validateManual(f, unit, edit)
   const read = guessAmount(f.title, unit)
 
   const change = (k: keyof ManualForm, v: string) => {

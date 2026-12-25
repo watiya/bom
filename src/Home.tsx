@@ -3,7 +3,7 @@ import { Link } from './router'
 export function Home() {
   return (
     <main className="home">
-      <h1>봄</h1>
+      <h1>살아봄</h1>
       <p className="home-sub">설계 판</p>
       <ul>
         <li>

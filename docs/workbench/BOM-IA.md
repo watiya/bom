@@ -2,7 +2,7 @@
 
 마지막 대조: 2026-12-10, `docs/ia-flow.md` 초안 v0 · `docs/wireframes/*.html` · `lab/app-ideas/{beoryeobom,chaenggyeobom,akkyeobom,nanwobom}/IA.md · FLOW.md`(각 IA.md 10절 12-09 결정) · `lab/app-ideas/bom-new-four.md` · `lab/app-ideas/bom-series-plan.md` · `lab/app-ideas/bom-screens/structure/STRUCTURE.md`(안 A) · `option-a.html` · `option-b.html`
 
-새 서비스 「봄」(이름 미정, 집 생활 도우미)의 화면 구조. 정본은 `docs/ia-flow.md` 이고, 이 문서는 그것을 화면 ID 와 상태 key 로 다시 묶었다. 흐름은 짝 문서 `BOM-FLOW.md`.
+새 서비스 「살아봄」(집 생활 도우미)의 화면 구조. 정본은 `docs/ia-flow.md` 이고, 이 문서는 그것을 화면 ID 와 상태 key 로 다시 묶었다. 흐름은 짝 문서 `BOM-FLOW.md`.
 화면 상태 변형은 와이어프레임(`docs/wireframes/` 의 main-edit · move · fix · shop · care)에서 옮겼다. 문서에 없고 와이어에만 있는 것은 [임의], 둘 다에 없어서 정해야 하는 것은 8절과 문서 끝 「결정 필요」에 모았다.
 기존 세 앱과 `src` 코드는 보지 않았다. 처음부터 새 서비스로 본다.
 
@@ -243,7 +243,7 @@ T1 이 이 서비스만의 자리(다 보여 주고 필요한 것만 남기기, 
 ```
 봄
 ├─ MN 메인  ← 앱 열기, TAB 「메인」, 봄 첫 칸 머리 「‹ 메인」              [정함][와이어][구조 A]
-│   ├ MN-H 머리줄: 로고(이름 자리 「봄」, 이름 미정) · 「우리 집」(집 아이콘, 오른쪽 작은 버튼) → HO
+│   ├ MN-H 머리줄: 로고 「살아봄」 · 「우리 집」(집 아이콘, 오른쪽 작은 버튼) → HO
 │   │    우리 집 입구는 여기에만. 봄 화면 머리에는 두지 않음                   [정함 9]
 │   ├ MN-SUG 숨기기 제안 한 줄 (조건이 될 때만, 평소엔 없음)                    [정함]
 │   │    「이사 봄 숨기기」 · 「30일 안 쓴 봄」 · 「숨기기」 · 「그대로」 (SH-HIDE)

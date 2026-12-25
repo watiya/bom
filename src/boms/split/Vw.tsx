@@ -1,6 +1,6 @@
 // SL-VW 받은 정산 보기: 링크 # 뒤를 읽어 그리기만. 이 기기의 기록과 섞지 않고, 쓰는 건 고른 내 이름뿐
 import { useEffect, useState } from 'react'
-import { Btn, Callout, Empty, Src } from '../../ui'
+import { Btn, Callout, Empty, Logo, Src } from '../../ui'
 import { Screen } from '../../ui'
 import { fmt, signed, won, type Transfer } from './calc'
 import { isStale, madeAt, rowsOf, unpack, type LinkData } from './link'
@@ -14,15 +14,7 @@ type State = { t: 'load' } | { t: 'bad' } | { t: 'ok'; data: LinkData; now: numb
 function Head() {
   return (
     <header className="hd">
-      <div className="logo" role="img" aria-label="봄">
-        <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
-          <circle cx="16" cy="16" r="14" fill="#171717" />
-          <ellipse cx="11.2" cy="14" rx="2" ry="2.5" fill="#fff" />
-          <ellipse cx="20.8" cy="14" rx="2" ry="2.5" fill="#fff" />
-          <path d="M12.5 19.6q3.5 3.2 7 0" fill="none" stroke="#fff" strokeWidth="1.9" strokeLinecap="round" />
-        </svg>
-        <span>봄</span>
-      </div>
+      <Logo />
       <span className="tag" style={{ height: 30, padding: '0 12px', fontSize: 13, fontWeight: 600, background: '#fff', boxShadow: 'var(--sh-line)', color: 'var(--ink)' }}>
         읽기 전용
       </span>

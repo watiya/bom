@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Btn, Callout, Dialog, Field, Sheet, Src, Toggle, useChanged } from '../../ui'
 import { todayStr } from '../../lib/services'
 import {
-  CATEGORIES, activePeople, addMonth, directRest, dueDate, editHouse, fmt, lastDay, monthOf, resplit, sharesFor, spendProblem, won,
+  CATEGORIES, activePeople, addMonth, directRest, dueDate, editHouse, fmt, lastDay, monthOf, ratioMoved, resplit, sharesFor, spendProblem, won,
   type Category, type Fixed, type House, type Origin, type Person, type Spend, type SpendMode, type Transfer,
 } from './calc'
 import { PAIR_LABEL, PAIR_ORDER } from './adapter'
@@ -180,6 +180,8 @@ export function SpendSheet({ house, spends, edit, fixed, prefill, onClose }: { h
   const inMonth = fixed ? month : edit?.fixedId ? edit.month : null
   const own = edit && edit.what !== edit.category ? edit.what : !edit && prefill ? prefill.what : ''
   const shares = problem ? null : edit ? resplit({ amount: amt, payer, mode }, edit, house) : sharesFor(amt, payer, effective, house)
+  /** 적은 뒤 집의 비율이 바뀐 돈은 그때 비율로 나뉜다. 이름도 그렇게 보인다 */
+  const thenRatio = !!edit && mode.kind === edit.mode.kind && ratioMoved(edit, house)
   const [ask, setAsk] = useState(false)
 
   const save = () => {
@@ -260,7 +262,7 @@ export function SpendSheet({ house, spends, edit, fixed, prefill, onClose }: { h
       )}
       <div className="tl" style={{ marginTop: 14 }}>
         <DateRow value={date} onChange={(d) => (!inMonth || monthOf(d) === inMonth) && setDate(d)} min={inMonth ? `${inMonth}-01` : undefined} max={inMonth ? `${inMonth}-${lastDay(inMonth)}` : undefined} />
-        {!fixed && <ValueRow label="나누는 법" value={modeLabel(mode, house)} onClick={() => setOpen((o) => !o)} />}
+        {!fixed && <ValueRow label="나누는 법" value={thenRatio ? `${mode.kind === 'default' ? '기본' : '비율'} · 그때 비율` : modeLabel(mode, house)} onClick={() => setOpen((o) => !o)} />}
       </div>
       {locked ? (
         <Callout style={{ marginTop: 10 }}>

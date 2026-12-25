@@ -1,5 +1,8 @@
 // 봄 일곱의 정의와 「켠 봄 · 순서 · 숨기기 제안」 저장 로직. 화면 없이 순수 함수로만 둔다 (테스트: services.test.ts)
 
+/** 서비스 이름. index.html 제목과 로고 윤곽(ui/parts.tsx)은 따로 바꿔야 함 */
+export const APP_NAME = '살아봄'
+
 export type ServiceId = 'move' | 'fix' | 'shop' | 'care' | 'discard' | 'save' | 'split'
 /** 시안 kit 의 짧은 키. 아이콘과 강조색 변수 이름에 쓴다 */
 export type ShortKey = 'mv' | 'fx' | 'sp' | 'cr' | 'ds' | 'sv' | 'sl'
